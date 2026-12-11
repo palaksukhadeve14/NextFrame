@@ -4,6 +4,7 @@ const cors = require("cors");
 require("dotenv").config();
 const userRoutes=require("./routes/userRoutes")
 const experienceRoutes=require("./routes/experienceRoutes")
+const actionPlanRoutes = require("./routes/actionPlanRoutes");
 
 const connectDB = require("./config/db");
 
@@ -15,6 +16,7 @@ app.use(cors({
 }));
 app.use("/api/users",userRoutes);
 app.use("/api/experiences",experienceRoutes);
+app.use("/api/action-plans",actionPlanRoutes);
 
 app.use(express.json());
 
