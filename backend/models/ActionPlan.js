@@ -9,10 +9,10 @@ const taskSchema = new mongoose.Schema({
   },
 
   status: {
-    type: String,
-    enum: ["pending", "completed"],
-    default: "pending",
-  },
+  type: String,
+  enum: ["active", "completed"],
+  default: "active",
+},
 
   completedAt: {
     type: Date,
