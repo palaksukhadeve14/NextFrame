@@ -2,6 +2,8 @@
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
+const userRoutes=require("./routes/userRoutes")
+const experienceRoutes=require("./routes/experienceRoutes")
 
 const connectDB = require("./config/db");
 
@@ -11,6 +13,8 @@ const app = express();
 app.use(cors({
   origin: process.env.CLIENT_ORIGIN || "http://localhost:5173"
 }));
+app.use("/api/users",userRoutes);
+app.use("/api/experiences",experienceRoutes);
 
 app.use(express.json());
 
