@@ -1,0 +1,36 @@
+
+const express = require("express");
+const cors = require("cors");
+require("dotenv").config();
+
+const connectDB = require("./config/db");
+
+const app = express();
+
+// Middleware
+app.use(cors({
+  origin: process.env.CLIENT_ORIGIN || "http://localhost:5173"
+}));
+
+app.use(express.json());
+
+// Health check route
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "NextFrame API is running!"
+  });
+});
+
+// Start server after database connection
+const startServer = async () => {
+  await connectDB();
+
+  const PORT = process.env.PORT || 3000;
+
+  app.listen(PORT, () => {
+    console.log(`NextFrame server running on port ${PORT}`);
+  });
+};
+
+startServer();
