@@ -14,6 +14,9 @@ const app = express();
 app.use(cors({
   origin: process.env.CLIENT_ORIGIN || "http://localhost:5173"
 }));
+
+app.use(express.json());
+
 app.use("/api/users",userRoutes);
 app.use("/api/experiences",experienceRoutes);
 app.use("/api/action-plans",actionPlanRoutes);
