@@ -13,12 +13,16 @@ export const formatDate = (iso) =>
 export const truncate = (text = "", n = 140) => (text.length > n ? `${text.slice(0, n).trim()}…` : text);
 
 /** Prefers the progress the backend returned with the plan; falls back to counting tasks. */
+/** Calculates plan progress directly from its tasks. */
 export const planProgress = (plan) => {
-  if (plan.progress) {
-    const { total, completed, percent } = plan.progress;
-    return { total, done: completed, percent };
-  }
   const total = plan.tasks.length;
-  const done = plan.tasks.filter((t) => t.status === "completed").length;
-  return { total, done, percent: total ? Math.round((done / total) * 100) : 0 };
+  const done = plan.tasks.filter(
+    (task) => task.status === "completed"
+  ).length;
+
+  return {
+    total,
+    done,
+    percent: Math.round((done / total) * 100),
+  };
 };
