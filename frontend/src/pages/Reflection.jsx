@@ -42,7 +42,7 @@ export default function Reflection() {
   const finished = session.status !== "in_progress";
   const current = finished ? null : session.questions.at(-1);
   const answered = session.questions.filter((q) => q.answer);
-  const answer = custom.trim() || choice;
+  const answer = choice || custom.trim();
 
   const submit = async () => {
     setError(""); setBusy("Thinking about your answer…");
@@ -99,7 +99,14 @@ export default function Reflection() {
               {current.options.map((o) => (
                 <button
                   key={o} type="button" role="radio" aria-checked={choice === o && !custom.trim()}
-                  onClick={() => { setChoice(o); setCustom(""); }}
+                  onClick={() => {
+                    if (choice === o) {
+                      setChoice("");
+                    } else {
+                      setChoice(o);
+                      setCustom("");
+                    }
+                  }}
                   className={cx(
                     " border px-4 py-2 text-[0.85rem] transition-colors",
                     choice === o && !custom.trim() ? "border-frame-soft bg-frame/20 text-paper" : "border-line text-muted hover:border-ink-600 hover:text-paper"
@@ -111,7 +118,7 @@ export default function Reflection() {
             </div>
             {current.allowCustomAnswer && (
               <div className="mt-5">
-                <TextArea label="Or answer in your own words" optional rows={3} value={custom} onChange={(e) => setCustom(e.target.value)} />
+                <TextArea label="Or answer in your own words" optional rows={3} value={custom} disabled={Boolean(choice)} onChange={(e) => setCustom(e.target.value)} />
               </div>
             )}
             <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -130,7 +137,6 @@ export default function Reflection() {
               {session.status === "ready_to_plan" && (
                 <Button icon={Sparkles} onClick={generate} loading={!!busy}>{busy || "Generate with AI"}</Button>
               )}
-              <Button to={`/experiences/${id}/plan/new`} variant="secondary">Write my own plan</Button>
               <Button to={`/experiences/${id}`} variant="ghost">Skip for now</Button>
             </div>
             {session.status === "completed" && <p className="mt-4 text-xs text-faint">You already accepted a plan from this reflection. Find it in My Action Plans.</p>}
