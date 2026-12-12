@@ -1,4 +1,3 @@
-
 const ActionPlan = require("../models/ActionPlan");
 const User = require("../models/User");
 const Experience = require("../models/Experience");
@@ -137,7 +136,7 @@ const updateTaskStatus = async (req, res) => {
 
     const { status } = req.body;
 
-    if (!["pending", "completed"].includes(status)) {
+    if (!["active", "completed"].includes(status)) {
       return res.status(400).json({
         success: false,
         message: "Invalid task status.",
