@@ -122,7 +122,7 @@ export default function Dashboard() {
         {/* Side rail */}
         <aside className="space-y-5">
           <section>
-            <SectionHead title="My progress" to="/progress" linkLabel="Details" />
+            <SectionHead title="My progress" to="/plans" linkLabel="Details" />
             <div className="nf-card p-4">
               {stats.totalTasks === 0 ? (
                 <p className="text-sm text-muted">Progress appears here only if you choose to keep an action plan. No plan is fine too.</p>
@@ -167,7 +167,7 @@ export default function Dashboard() {
                 </div>
               </div>
               {user.interests.length === 0 ? (
-                <p className="mt-3 text-sm text-muted">No interests added yet. They help personalise reflection questions and action plans.</p>
+                <p className="mt-3 text-sm text-muted">No interests added yet. They help personalise your action plans.</p>
               ) : (
                 <ul className="mt-3 flex flex-wrap gap-2" aria-label="Interests">
                   {user.interests.map((i) => <li key={i} className="border border-frame bg-zest/40 px-2.5 py-0.5 font-mono text-[0.68rem] text-frame">{i}</li>)}

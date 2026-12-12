@@ -1,207 +1,30 @@
 
 const User = require("../models/User");
 const Experience = require("../models/Experience");
-const PlanningSession = require("../models/PlanningSession");
 const ActionPlan = require("../models/ActionPlan");
 
+const { generateActionPlan } = require("../services/geminiService");
 const {
-  generateQuestion,
-  generateActionPlan,
-} = require("../services/geminiService");
-
-const MAX_QUESTIONS = 4;
+  createActionPlanWithLimits,
+  PlanLimitError,
+  MAX_PLANS_PER_EXPERIENCE,
+} = require("../services/actionPlanService");
 
 // Get the MongoDB user associated with the verified Firebase account
 async function getCurrentUser(req) {
   return User.findOne({ firebaseUid: req.user.uid });
 }
 
-// Start or resume a reflection session
-const startSession = async (req, res) => {
-  try {
-    const user = await getCurrentUser(req);
+// Load an experience, but only if it belongs to the signed-in student
+async function getOwnedExperience(user, experienceId) {
+  return Experience.findOne({ _id: experienceId, userId: user._id });
+}
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User profile not found.",
-      });
-    }
+const planLimitMessage = (count) =>
+  `This experience already has ${count} action plans, which is the maximum of ${MAX_PLANS_PER_EXPERIENCE}. Open one of your existing plans to keep tracking progress.`;
 
-    const { experienceId } = req.body;
-
-    const experience = await Experience.findOne({
-      _id: experienceId,
-      userId: user._id,
-    });
-
-    if (!experience) {
-      return res.status(404).json({
-        success: false,
-        message: "Experience not found.",
-      });
-    }
-
-    // Resume an existing session instead of creating duplicates.
-    let session = await PlanningSession.findOne({
-      userId: user._id,
-      experienceId,
-      status: { $in: ["in_progress", "ready_to_plan"] },
-    });
-
-    if (session) {
-      return res.status(200).json({
-        success: true,
-        session,
-      });
-    }
-
-    session = new PlanningSession({
-      userId: user._id,
-      experienceId,
-      questions: [],
-      status: "in_progress",
-    });
-
-    const result = await generateQuestion({
-      experience,
-      previousQuestions: [],
-    });
-
-    if (result.isComplete) {
-      session.status = "ready_to_plan";
-    } else {
-      session.questions.push({
-        question: result.question,
-        options: result.options,
-        allowCustomAnswer: result.allowCustomAnswer,
-      });
-    }
-
-    await session.save();
-
-    return res.status(201).json({
-      success: true,
-      session,
-    });
-  } catch (error) {
-    console.error("Start reflection session error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Could not start reflection session.",
-    });
-  }
-};
-
-// Save an answer and decide whether another question is needed
-const answerSession = async (req, res) => {
-  try {
-    const user = await getCurrentUser(req);
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User profile not found.",
-      });
-    }
-
-    const { sessionId } = req.params;
-    const { answer } = req.body;
-
-    if (typeof answer !== "string" || !answer.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide an answer.",
-      });
-    }
-
-    const session = await PlanningSession.findOne({
-      _id: sessionId,
-      userId: user._id,
-    });
-
-    if (!session) {
-      return res.status(404).json({
-        success: false,
-        message: "Planning session not found.",
-      });
-    }
-
-    if (session.status !== "in_progress") {
-      return res.status(400).json({
-        success: false,
-        message: "This reflection session is not accepting answers.",
-      });
-    }
-
-    const currentQuestion = session.questions[session.questions.length - 1];
-
-    if (!currentQuestion || currentQuestion.answer.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "There is no unanswered question.",
-      });
-    }
-
-    currentQuestion.answer = answer.trim();
-
-    // Four answered questions means reflection must stop.
-    if (session.questions.length >= MAX_QUESTIONS) {
-      session.status = "ready_to_plan";
-      await session.save();
-
-      return res.status(200).json({
-        success: true,
-        session,
-      });
-    }
-
-    const experience = await Experience.findOne({
-      _id: session.experienceId,
-      userId: user._id,
-    });
-
-    if (!experience) {
-      return res.status(404).json({
-        success: false,
-        message: "Experience not found.",
-      });
-    }
-
-    // Gemini decides whether enough information has been collected.
-    const result = await generateQuestion({
-      experience,
-      previousQuestions: session.questions,
-    });
-
-    if (result.isComplete) {
-      session.status = "ready_to_plan";
-    } else {
-      session.questions.push({
-        question: result.question,
-        options: result.options,
-        allowCustomAnswer: result.allowCustomAnswer,
-      });
-    }
-
-    await session.save();
-
-    return res.status(200).json({
-      success: true,
-      session,
-    });
-  } catch (error) {
-    console.error("Answer reflection error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Could not save reflection answer.",
-    });
-  }
-};
-
-// Generate an AI plan preview. Do NOT save it yet.
+// Generate an AI plan preview from the saved experience.
+// Nothing is written to the database here: the student must accept it first.
 const generatePlan = async (req, res) => {
   try {
     const user = await getCurrentUser(req);
@@ -213,25 +36,7 @@ const generatePlan = async (req, res) => {
       });
     }
 
-    const { sessionId } = req.params;
-
-    const session = await PlanningSession.findOne({
-      _id: sessionId,
-      userId: user._id,
-      status: "ready_to_plan",
-    });
-
-    if (!session) {
-      return res.status(404).json({
-        success: false,
-        message: "Completed reflection session not found.",
-      });
-    }
-
-    const experience = await Experience.findOne({
-      _id: session.experienceId,
-      userId: user._id,
-    });
+    const experience = await getOwnedExperience(user, req.params.experienceId);
 
     if (!experience) {
       return res.status(404).json({
@@ -240,31 +45,62 @@ const generatePlan = async (req, res) => {
       });
     }
 
-    const preview = await generateActionPlan({
-      experience,
-      questions: session.questions,
-    });
+    const [savedCount, existingAiPlan] = await Promise.all([
+      ActionPlan.countDocuments({
+        userId: user._id,
+        experienceId: experience._id,
+      }),
+      ActionPlan.findOne({
+        userId: user._id,
+        experienceId: experience._id,
+        source: "ai",
+      }).select("_id"),
+    ]);
+
+    // One AI plan per experience, and never more than two plans in total.
+    if (existingAiPlan) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "You've already created an AI-powered action plan for this experience.",
+        actionPlanId: existingAiPlan._id,
+      });
+    }
+
+    if (savedCount >= MAX_PLANS_PER_EXPERIENCE) {
+      return res.status(409).json({
+        success: false,
+        message: planLimitMessage(savedCount),
+      });
+    }
+
+    const preview = await generateActionPlan({ experience });
 
     return res.status(200).json({
       success: true,
-      preview:{
+      preview: {
         ...preview,
-        experienceId:experience._id.toString(),
-        experienceTitle:experience.eventName,
-        planningSessionId:session._id.toString()
+        experienceId: experience._id.toString(),
+        experienceTitle: experience.eventName,
       },
     });
   } catch (error) {
-    console.error("Generate AI plan error:", error);
+    // Log the technical detail, show the student something friendly.
+    console.error(
+      "Generate AI action plan error:",
+      req.params.experienceId,
+      error.message
+    );
 
-    return res.status(500).json({
+    return res.status(502).json({
       success: false,
-      message: "Could not generate AI action plan.",
+      message:
+        "We couldn't generate an action plan just now. Please try again in a moment.",
     });
   }
 };
 
-// Save the AI plan only after the user accepts it
+// Save the AI plan only after the student accepts the preview
 const acceptAiPlan = async (req, res) => {
   try {
     const user = await getCurrentUser(req);
@@ -276,15 +112,24 @@ const acceptAiPlan = async (req, res) => {
       });
     }
 
-    const { sessionId } = req.params;
+    const experience = await getOwnedExperience(user, req.params.experienceId);
+
+    if (!experience) {
+      return res.status(404).json({
+        success: false,
+        message: "Experience not found.",
+      });
+    }
+
     const { title, tasks } = req.body;
 
     if (
-      !title?.trim() ||
+      typeof title !== "string" ||
+      !title.trim() ||
       !Array.isArray(tasks) ||
       tasks.length < 3 ||
       tasks.length > 5 ||
-      tasks.some((task) => !task.title?.trim())
+      tasks.some((task) => typeof task?.title !== "string" || !task.title.trim())
     ) {
       return res.status(400).json({
         success: false,
@@ -292,44 +137,13 @@ const acceptAiPlan = async (req, res) => {
       });
     }
 
-    const session = await PlanningSession.findOne({
-      _id: sessionId,
+    const actionPlan = await createActionPlanWithLimits({
       userId: user._id,
-      status: "ready_to_plan",
-    });
-
-    if (!session) {
-      return res.status(404).json({
-        success: false,
-        message: "Planning session not found or already completed.",
-      });
-    }
-
-    const existingPlan = await ActionPlan.findOne({
-      planningSessionId: session._id,
-    });
-
-    if (existingPlan) {
-      return res.status(409).json({
-        success: false,
-        message: "An action plan already exists for this session.",
-      });
-    }
-
-    const actionPlan = await ActionPlan.create({
-      userId: user._id,
-      experienceId: session.experienceId,
-      planningSessionId: session._id,
+      experienceId: experience._id,
       title: title.trim(),
       source: "ai",
-      status: "active",
-      tasks: tasks.map((task) => ({
-        title: task.title.trim(),
-      })),
+      tasks: tasks.map((task) => ({ title: task.title.trim() })),
     });
-
-    session.status = "completed";
-    await session.save();
 
     return res.status(201).json({
       success: true,
@@ -337,18 +151,27 @@ const acceptAiPlan = async (req, res) => {
       actionPlan,
     });
   } catch (error) {
-    console.error("Accept AI plan error:", error);
+    if (error instanceof PlanLimitError) {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.error(
+      "Accept AI action plan error:",
+      req.params.experienceId,
+      error.message
+    );
 
     return res.status(500).json({
       success: false,
-      message: "Could not accept AI action plan.",
+      message: "Unable to save the AI action plan.",
     });
   }
 };
 
 module.exports = {
-  startSession,
-  answerSession,
   generatePlan,
   acceptAiPlan,
 };

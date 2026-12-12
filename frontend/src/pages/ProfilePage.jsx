@@ -35,7 +35,7 @@ function ProfileForm({ onDone, submitLabel }) {
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="nf-card space-y-6 p-5">
       <ErrorNote message={error} />
       <TextInput label="Name" error={errors.name?.message} {...register("name")} />
-      <Field label="Interests" optional hint="Interests help personalise reflection questions and action plans.">
+      <Field label="Interests" optional hint="Interests help personalise your action plans.">
         <Controller name="interests" control={control} render={({ field }) => (
           <InterestPicker value={field.value} onChange={field.onChange} error={errors.interests?.message} />
         )} />

@@ -25,12 +25,22 @@ export function MyPlans() {
   const [filter, setFilter] = useState("all");
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorNote message={error} />;
-  const items = filter === "all" ? data : data.filter((p) => p.status === filter);
+
+  const plans = data ?? [];
+  const items = filter === "all" ? plans : plans.filter((p) => p.status === filter);
+
+  // Progress is always counted from the tasks themselves, per plan.
+  const totalTasks = plans.reduce((n, p) => n + (p.tasks?.length ?? 0), 0);
+  const tasksCompleted = plans.reduce((n, p) => n + (p.tasks ?? []).filter((t) => t.status === "completed").length, 0);
+  const overallPercent = totalTasks ? Math.round(tasksCompleted / totalTasks * 100) : 0;
+  const activePlans = plans.filter((p) => p.status === "active").length;
+  const completedPlans = plans.filter((p) => p.status === "completed").length;
+  const inProgress = plans.filter((p) => p.status === "active" && (p.tasks ?? []).some((t) => t.status === "completed")).length;
 
   return (
     <>
-      <PageHeader eyebrow="Plans" title="My action plans" subtitle="Plans are optional. Everything here is a plan you wrote or chose to accept." />
-      {data.length === 0 ? (
+      <PageHeader eyebrow="Plans" title="My action plans" subtitle="Every plan you wrote or accepted, each with its own tasks and progress." />
+      {plans.length === 0 ? (
         <EmptyState
           icon={ListChecks} title="No action plans yet"
           body="That's completely fine. When an experience sparks a next step, add a plan from its page."
@@ -38,6 +48,21 @@ export function MyPlans() {
         />
       ) : (
         <>
+          <section className="nf-card mb-4 p-5">
+            <p className="nf-eyebrow">Overall progress</p>
+            <p className="mt-2 font-display text-5xl">{overallPercent}<span className="text-2xl text-muted">%</span></p>
+            <p className="mb-4 mt-1 text-sm text-muted">
+              {tasksCompleted} of {totalTasks} tasks completed across {plans.length} {plans.length === 1 ? "plan" : "plans"}
+            </p>
+            <ProgressBar percent={overallPercent} label="Overall progress" />
+          </section>
+
+          <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3">
+            <StatCard tone="deep" label="Active plans" value={activePlans} />
+            <StatCard tone="lime" label="In progress" value={inProgress} />
+            <StatCard tone="sage" label="Completed plans" value={completedPlans} />
+          </section>
+
           <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Filter plans">
             {FILTERS.map(([key, label]) => (
               <button
@@ -47,7 +72,7 @@ export function MyPlans() {
                   filter === key ? "border-frame-soft bg-frame/20 text-paper" : "border-line text-muted hover:text-paper"
                 )}
               >
-                {label} <span className="font-mono text-[0.65rem] text-faint">{key === "all" ? data.length : data.filter((p) => p.status === key).length}</span>
+                {label} <span className="font-mono text-[0.65rem] text-faint">{key === "all" ? plans.length : plans.filter((p) => p.status === key).length}</span>
               </button>
             ))}
           </div>
@@ -60,6 +85,7 @@ export function MyPlans() {
   );
 }
 
+
 /* ───── AI Plan Preview: accept or reject. The plan is NOT saved until the student accepts. ───── */
 export function AIPlanReview() {
   const { experienceId } = useParams();
@@ -70,26 +96,21 @@ export function AIPlanReview() {
 
   // The preview lives only in memory. After a refresh it's gone, and nothing was saved.
   if (!preview || preview.experienceId !== experienceId) {
-  return (
-    <EmptyState
-      icon={Bot}
-      title="This suggestion isn't available any more"
-      body="This AI preview is no longer available. Return to the next steps page to generate a fresh suggestion."
-      action={
-        <Button to={`/experiences/${experienceId}/next`}>
-          Back to next steps
-        </Button>
-      }
-    />
-  );
-}
+    return (
+      <EmptyState
+        icon={Bot}
+        title="This suggestion isn't available any more"
+        body="The preview is gone and nothing was saved. Open the experience to generate a fresh suggestion."
+        action={<Button to={`/experiences/${experienceId}`}>Back to the experience</Button>}
+      />
+    );
+  }
 
   const accept = async () => {
+    if (busy) return; // no duplicate submissions
     setBusy(true); setErr("");
     try {
-      const saved = await api.acceptAiPlan({
-        experienceId, planningSessionId: preview.planningSessionId, title: preview.title, tasks: preview.tasks,
-      });
+      const saved = await api.acceptAiPlan({ experienceId, title: preview.title, tasks: preview.tasks });
       // Shown as saved only after the backend confirms.
       navigate(`/plans/${saved.id}`, { state: { notice: "Plan accepted and saved to your action plans." } });
     } catch (e) {
@@ -98,18 +119,22 @@ export function AIPlanReview() {
   };
 
   // Rejecting makes no API call: no ActionPlan was ever created, so there is nothing to delete.
-  const reject = () => navigate(`/experiences/${experienceId}/plan/new`, { state: { rejected: true }, replace: true });
+  // It returns to the experience, where AI generation can be retried or a plan written by hand.
+  const reject = () => navigate(`/experiences/${experienceId}`, {
+    replace: true,
+    state: { notice: "The AI suggestion was discarded and nothing was saved. You can try again, or write your own plan." },
+  });
 
   return (
     <>
       <BackLink to={`/experiences/${experienceId}`}>{preview.experienceTitle}</BackLink>
-      <PageHeader eyebrow="AI suggestion" title="Preview this plan" subtitle="It's a suggestion built from your entry and reflection, and it isn't saved yet. Accept it to keep it, or reject it and write your own." />
+      <PageHeader eyebrow="AI suggestion" title="Preview this plan" subtitle="It's a suggestion built from your entry, and it isn't saved yet. Accept it to keep it, or reject it and write your own." />
       <div className="max-w-2xl space-y-4">
         <ErrorNote message={err} />
         <div className="nf-card p-4 sm:p-5">
           <div className="flex items-center gap-2"><Badge tone="warn">Preview, not saved</Badge><Badge><Bot size={11} /> AI suggestion</Badge></div>
           <h2 className="mt-4 text-3xl">{preview.title}</h2>
-          <div className="mt-5"><TaskList tasks={preview.tasks.map((t, i) => ({ id: i, title: t.title, status: "pending" }))} /></div>
+          <div className="mt-5"><TaskList tasks={preview.tasks.map((t, i) => ({ id: i, title: t.title, status: "active" }))} /></div>
           <p className="mt-4 flex items-center gap-2 text-xs text-faint"><Lock size={12} /> Once accepted, the plan can't be edited, but you can tick off tasks.</p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -120,6 +145,7 @@ export function AIPlanReview() {
     </>
   );
 }
+
 
 /* ───── Personal Plan Editor (create only: a saved plan can't be edited) ───── */
 export function PlanEditor() {
@@ -132,7 +158,6 @@ export function PlanEditor() {
   });
   const { fields, append, remove } = useFieldArray({ control, name: "tasks" });
   const { data: exp } = useAsync(() => api.getExperience(experienceId), [experienceId]);
-  const rejected = useLocation().state?.rejected;
 
   const onSubmit = async (values) => {
     setServerError("");
@@ -162,11 +187,7 @@ export function PlanEditor() {
         eyebrow="Your plan" title="Write your own next steps"
         subtitle="Give it a title and add as many tasks as you like. It becomes active when you save, and can't be edited after that."
       />
-      {rejected && (
-        <p className="mb-4 max-w-2xl border border-line bg-ink-800 px-3 py-2.5 text-sm text-muted">
-          The AI suggestion was discarded and nothing was saved. Your entry is untouched. Write your own plan, or skip planning altogether.
-        </p>
-      )}
+
       <form onSubmit={submit} noValidate className="nf-card max-w-2xl space-y-4 p-4 sm:p-5">
         <ErrorNote message={serverError} />
         <TextInput label="Plan title" placeholder="e.g. Improve my backend development skills" error={errors.title?.message} {...register("title")} />
@@ -223,7 +244,8 @@ export function PlanDetails() {
     setBusyId(taskId); setErr("");
     try {
       // Reflect what the backend returns (task statuses, progress and plan status), not a local guess.
-      const updated = await api.updateTaskStatus(id, taskId, task.status === "completed" ? "pending" : "completed");
+      const updated = await api.updateTaskStatus(id, taskId, task.status === "completed" ? "active" : "completed");
+
       setData({ ...plan, ...updated });
     } catch (e) {
       setErr(e.message);
@@ -246,7 +268,8 @@ export function PlanDetails() {
         <ErrorNote message={err} />
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={meta.tone}>{meta.label}</Badge>
-          <Badge>{plan.source === "ai" ? "AI suggestion, accepted as is" : "Written by you"}</Badge>
+          <Badge>{plan.source === "ai" ? "AI-generated plan" : "Written by you"}</Badge>
+
         </div>
 
         <div className="nf-card p-4">
@@ -267,44 +290,4 @@ export function PlanDetails() {
     </>
   );
 }
-
-/* ───── My Progress ───── */
-export function MyProgress() {
-  const { data, loading, error } = useAsync(async () => {
-    const [stats, plans] = await Promise.all([api.getDashboard(), api.listPlans()]);
-    return { stats, plans };
-  }, []);
-  if (loading && !data) return <Spinner />;
-  if (error) return <ErrorNote message={error} />;
-  const { stats, plans } = data;
-
-  return (
-    <>
-      <PageHeader eyebrow="Progress" title="My progress" subtitle="Only plans you've saved or accepted are counted. Skipping a plan never lowers anything." />
-      {plans.length === 0 ? (
-        <EmptyState
-          icon={ListChecks} title="Nothing to track yet"
-          body="Progress starts when you keep an action plan. If you never do, your journal still stands on its own."
-          action={<Button to="/experiences" variant="secondary">Browse experiences</Button>}
-        />
-      ) : (
-        <>
-          <section className="nf-card mb-4 p-5">
-            <p className="nf-eyebrow">Overall</p>
-            <p className="mt-2 font-display text-6xl">{stats.overallPercent}<span className="text-3xl text-muted">%</span></p>
-            <p className="mb-4 mt-1 text-sm text-muted">{stats.tasksCompleted} of {stats.totalTasks} tasks completed across {stats.totalPlans} plans</p>
-            <ProgressBar percent={stats.overallPercent} label="Overall progress" />
-          </section>
-          <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatCard tone="deep" label="Active plans" value={stats.activePlans} />
-            <StatCard tone="lime" label="In progress" value={stats.inProgress} />
-            <StatCard tone="sage" label="Completed plans" value={stats.completedPlans} />
-            <StatCard tone="mist" label="Experiences" value={stats.experiences} />
-          </section>
-          <h2 className="mb-4 text-2xl">By plan</h2>
-          <div className="grid gap-4 md:grid-cols-2">{plans.map((p) => <PlanCard key={p.id} plan={p} />)}</div>
-        </>
-      )}
-    </>
-  );
-}
+

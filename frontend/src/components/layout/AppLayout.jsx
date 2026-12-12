@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
-import { LayoutDashboard, BookOpen, ListChecks, TrendingUp, UserRound, Plus, LogOut, Menu, X } from "lucide-react";
+import { LayoutDashboard, BookOpen, ListChecks, UserRound, Plus, LogOut, Menu, X } from "lucide-react";
 import Logo from "./Logo";
 import Button from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
@@ -10,7 +10,6 @@ const links = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/experiences", label: "My Experiences", icon: BookOpen },
   { to: "/plans", label: "My Action Plans", icon: ListChecks },
-  { to: "/progress", label: "My Progress", icon: TrendingUp },
   { to: "/profile", label: "My Profile", icon: UserRound },
 ];
 

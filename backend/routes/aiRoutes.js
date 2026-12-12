@@ -2,28 +2,17 @@
 const express = require("express");
 const router = express.Router();
 
-const {
-  startSession,
-  answerSession,
-  generatePlan,
-  acceptAiPlan,
-} = require("../controllers/aiController");
+const { generatePlan, acceptAiPlan } = require("../controllers/aiController");
 
 const { verifyFirebaseToken } = require("../middleware/authMiddleware");
 
-// All AI reflection routes require Firebase authentication.
+// All AI routes require Firebase authentication.
 router.use(verifyFirebaseToken);
 
-// Start or resume a reflection session
-router.post("/sessions", startSession);
+// Generate an AI action-plan preview from a saved experience (nothing is saved)
+router.post("/experiences/:experienceId/plan", generatePlan);
 
-// Submit an answer and get the next question (if needed)
-router.post("/sessions/:sessionId/answer", answerSession);
-
-// Generate an AI plan preview
-router.post("/sessions/:sessionId/plan", generatePlan);
-
-// Accept and save the AI plan
-router.post("/sessions/:sessionId/accept", acceptAiPlan);
+// Accept the preview and save it as the student's one AI plan for that experience
+router.post("/experiences/:experienceId/accept", acceptAiPlan);
 
 module.exports = router;

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowRight, Clock, NotebookPen, Lightbulb, Compass, Check, Sparkles, Eye, PenLine, SkipForward, Bot, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Clock, NotebookPen, Lightbulb, Compass, Sparkles, Eye, PenLine, SkipForward, CheckCircle2, TrendingUp } from "lucide-react";
 import Button from "../components/ui/Button";
 import { ALL_TEMPLATES, EXPERIENCE_GROUPS } from "../lib/constants";
 import { cx, tileTone } from "../lib/utils";
@@ -13,55 +13,28 @@ const miniCards = [
 ];
 
 const beats = [
-  { tag: "Capture", title: "Save what actually happened", icon: NotebookPen,
+  { tag: "Record", title: "Save what actually happened", icon: NotebookPen,
     body: "Note the event, where it happened, who you went with, or that you went solo, and what stood out." },
-  { tag: "Reflect & decide", title: "Answer a few sharp prompts", icon: Lightbulb,
-    body: "Unpack why the moment mattered and decide whether you want to act on it or simply keep it." },
+  { tag: "Capture", title: "Write what you learned, in your words", icon: Lightbulb,
+    body: "The lesson, the moments you'll remember, and what you'd like to explore or implement next." },
   { tag: "Plan", title: "Shape your next move", icon: Compass,
-    body: "Turn a spark into a simple personal plan: write your own steps, refine AI suggestions, or skip ahead." },
+    body: "Write your own steps, or ask AI for a plan you can accept or reject. Skipping is fine too." },
 ];
 
 const controls = [
-  { icon: Eye, title: "Reflect on your own", body: "Save an entry and walk away. Nothing else is required." },
-  { icon: Bot, title: "Use guided reflection", body: "Up to four questions, asked one at a time, each shaped by your last answer." },
-  { icon: PenLine, title: "Write your own next steps", body: "Add a plan title and as many tasks as you like, and edit them later." },
+  { icon: Eye, title: "Keep it as a memory", body: "Save an entry and walk away. Nothing else is required." },
+  { icon: PenLine, title: "Write your own next steps", body: "Add a plan title and as many tasks as you like." },
   { icon: Sparkles, title: "Ask AI for a plan, then decide", body: "Accept it as it is, or reject it and write your own. Rejecting never deletes your entry." },
   { icon: SkipForward, title: "Skip planning completely", body: "Your experience stays saved with no progress to chase." },
 ];
 
-const demoOptions = ["What I built or worked on", "The people I worked with", "What I learned", "The challenges"];
 
-function ReflectionDemo() {
-  const [picked, setPicked] = useState(null);
-  return (
-    <div className="nf-card p-5 sm:p-5" aria-live="polite">
-      <div className="flex items-center justify-between">
-        <span className="nf-eyebrow">Question 1 of up to 4</span>
-        <span className=" bg-zest/50 px-2.5 py-0.5 font-mono text-[0.66rem] uppercase tracking-wider text-frame">Hackathon</span>
-      </div>
-      <p className="mt-4 font-display text-xl leading-snug">Which part of the hackathon did you enjoy the most?</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {demoOptions.map((o) => (
-          <button
-            key={o} onClick={() => setPicked(o)} aria-pressed={picked === o}
-            className={cx(
-              " border px-3.5 py-1.5 text-[0.8rem] transition-colors",
-              picked === o ? "border-frame bg-frame text-ink-900" : "border-line bg-ink-950 text-muted hover:border-frame-soft hover:text-paper"
-            )}
-          >
-            {o}
-          </button>
-        ))}
-        <span className=" border border-dashed border-line px-3.5 py-1.5 text-[0.8rem] text-faint">Or write your own</span>
-      </div>
-      <p className="mt-5 min-h-10 border-t border-line pt-4 text-sm text-muted">
-        {picked
-          ? `Next, it might ask: “What specifically did you enjoy about “${picked.toLowerCase()}”?” Each question builds on your last answer.`
-          : "Pick an answer to see how the next question adapts."}
-      </p>
-    </div>
-  );
-}
+const features = [
+  { icon: NotebookPen, title: "Record Experiences", body: "Save meaningful experiences from events and activities." },
+  { icon: Sparkles, title: "Turn Learnings Into Action", body: "Convert your experiences into actionable next steps, with optional AI assistance." },
+  { icon: TrendingUp, title: "Track Your Growth", body: "Monitor your progress as you complete your action plans." },
+];
+
 
 export default function Landing() {
   const { hash } = useLocation();
@@ -80,16 +53,17 @@ export default function Landing() {
               Student experience journal
             </span>
             <h1 className="mt-6 max-w-xl text-[2.7rem] leading-[1.06] sm:text-[3.4rem]">
-              Your memories deserve{" "}
-              <span className="bg-[linear-gradient(transparent_62%,var(--color-zest)_62%)] px-1 [box-decoration-break:clone]">more than a camera roll.</span>
+              Every experience can{" "}
+              <span className="bg-[linear-gradient(transparent_62%,var(--color-zest)_62%)] px-1 [box-decoration-break:clone]">take you somewhere.</span>
             </h1>
             <p className="mt-5 max-w-lg text-[1rem] leading-relaxed text-muted">
-              Save the hackathons, late-night talks, and quiet campus afternoons that shaped your week, and let them point toward what comes next.
+              Capture the experiences that shape you, turn what you learn into meaningful next steps, and keep track of your progress.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Button to="/register" size="lg" iconRight={ArrowRight}>Save Your Experience</Button>
-              <Button to="/#reflection" variant="secondary" size="lg">See AI Reflection</Button>
+              <Button to="/#features" variant="secondary" size="lg">See how it works</Button>
             </div>
+
             <div className="mt-6 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-3">
               {miniCards.map(([k, v, box, sub], i) => (
                 <div key={k} className={cx("nf-rise nf-lift  px-4 py-3.5 border border-frame", box)} style={{ animationDelay: `${200 + i * 90}ms` }}>
@@ -174,24 +148,30 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* AI reflection */}
-      <section id="reflection" className="scroll-mt-16 px-5 py-9 sm:px-8 lg:py-12">
-        <div className="mx-auto grid max-w-6xl items-center gap-6 lg:grid-cols-2">
+      {/* What NextFrame does */}
+      <section id="features" className="scroll-mt-16 px-5 py-9 sm:px-8 lg:py-12">
+        <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
-            <p className="nf-eyebrow">Guided reflection</p>
-            <h2 className="mt-3 text-4xl leading-[1.12]">Ask for a nudge only when you want one.</h2>
+            <p className="nf-eyebrow">What NextFrame does</p>
+            <h2 className="mt-3 text-4xl leading-[1.12]">From what happened to what you do next.</h2>
             <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-muted">
-              Guided reflection asks one question at a time, using your saved experience and your earlier answers. It stops at four, can finish early, and always lets you answer in your own words.
+              Three things, and nothing that gets in the way. AI is optional, and only ever helps with the plan.
             </p>
-            <ul className="mt-5 space-y-2.5 text-[0.88rem] text-muted">
-              {["Never repeats a question", "Pick a suggestion or write a custom answer", "Skip it and still plan, or don't plan at all"].map((t) => (
-                <li key={t} className="flex items-center gap-2.5"><Check size={15} className="text-ok" /> {t}</li>
-              ))}
-            </ul>
           </div>
-          <ReflectionDemo />
+          <ul className="space-y-3">
+            {features.map(({ icon: Icon, title, body }, i) => (
+              <li key={title} className="nf-card nf-lift flex items-start justify-between gap-4 p-4">
+                <div>
+                  <h3 className="font-sans text-[1.02rem] font-bold tracking-normal">{title}</h3>
+                  <p className="mt-1 max-w-md text-[0.85rem] leading-relaxed text-muted">{body}</p>
+                </div>
+                <span className={cx("grid h-11 w-11 shrink-0 place-items-center ", tileTone(i))}><Icon size={18} /></span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
+
 
       {/* Control */}
       <section id="control" className="scroll-mt-16 bg-ink-850 px-5 py-9 sm:px-8 lg:py-12">

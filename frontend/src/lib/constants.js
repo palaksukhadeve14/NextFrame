@@ -157,7 +157,14 @@ export const getTemplate = (id) => ALL_TEMPLATES.find((t) => t.id === id) ?? ALL
 export const PLAN_STATUS = {
   active: { label: "Active", tone: "frame" },
   completed: { label: "Completed", tone: "ok" },
+  // Legacy states kept so an older saved record can still be displayed.
+  pending_review: { label: "Awaiting review", tone: "warn" },
+  rejected: { label: "Rejected", tone: "bad" },
 };
+
+/** Business rule: at most two saved action plans per experience, one of them AI. */
+export const MAX_PLANS_PER_EXPERIENCE = 2;
+
 
 export const INTEREST_SUGGESTIONS = [
   "Design",
@@ -169,4 +176,3 @@ export const INTEREST_SUGGESTIONS = [
   "Volunteering",
 ];
 
-export const MAX_REFLECTION_QUESTIONS = 4;

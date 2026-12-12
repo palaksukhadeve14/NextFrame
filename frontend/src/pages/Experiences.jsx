@@ -22,6 +22,8 @@ import Badge from "../components/ui/Badge";
 import { TextInput, TextArea } from "../components/ui/Field";
 import ExperienceCard from "../components/experience/ExperienceCard";
 import PlanCard from "../components/plan/PlanCard";
+import AiPlanCard from "../components/plan/AiPlanCard";
+
 import {
   BackLink,
   EmptyState,
@@ -528,27 +530,9 @@ export function ExperienceDetails() {
         </article>
 
         <aside className="space-y-5">
-          {/* Reflection */}
+          {/* AI action plan: the CTA follows the saved plans */}
 
-          <div className="nf-card p-4">
-            <h2 className="text-xl">
-              Reflect on this experience
-            </h2>
-
-            <p className="mt-1.5 text-sm text-muted">
-              Take a moment to reflect on what you experienced
-              and learned. You can then turn your reflections
-              into an action plan.
-            </p>
-
-            <Button
-              to={`/experiences/${id}/reflect`}
-              variant="secondary"
-              className="mt-4 w-full"
-            >
-              Start reflection
-            </Button>
-          </div>
+          <AiPlanCard experience={exp} />
 
           {/* Action plans */}
 
@@ -559,9 +543,10 @@ export function ExperienceDetails() {
 
             {plans.length === 0 ? (
               <p className="mt-1.5 text-sm text-muted">
-                No action plans yet. You can create one after
-                reflecting on this experience.
+                No action plans yet. Write your own next steps, or
+                ask AI for a suggestion you can accept or reject.
               </p>
+
             ) : (
               <div className="mt-3 space-y-3">
                 {plans.map((plan) => (

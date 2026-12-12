@@ -7,9 +7,8 @@ import { Login, Register } from "./pages/Auth";
 import { Profile, ProfileSetup } from "./pages/ProfilePage";
 import Dashboard from "./pages/Dashboard";
 import { CreateExperience, ExperienceDetails, ExperienceForm, MyExperiences } from "./pages/Experiences";
-import Reflection from "./pages/Reflection";
 import NextStep from "./pages/NextStep";
-import { AIPlanReview, MyPlans, MyProgress, PlanDetails, PlanEditor } from "./pages/Plans";
+import { AIPlanReview, MyPlans, PlanDetails, PlanEditor } from "./pages/Plans";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -34,12 +33,10 @@ export default function App() {
           <Route path="/experiences/:id" element={<ExperienceDetails />} />
           <Route path="/experiences/:id/edit" element={<ExperienceForm />} />
           <Route path="/experiences/:id/next" element={<NextStep />} />
-          <Route path="/experiences/:id/reflect" element={<Reflection />} />
           <Route path="/experiences/:experienceId/plan/new" element={<PlanEditor />} />
           <Route path="/experiences/:experienceId/plan/review" element={<AIPlanReview />} />
           <Route path="/plans" element={<MyPlans />} />
           <Route path="/plans/:id" element={<PlanDetails />} />
-          <Route path="/progress" element={<MyProgress />} />
           <Route path="/profile" element={<Profile />} />
         </Route>
       </Route>

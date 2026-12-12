@@ -56,23 +56,6 @@ function mapPlan(raw) {
     tasks,
   };
 }
-function mapSession(session) {
-  if (!session) return null;
-
-  return {
-    ...session,
-    id: session._id,
-    questions: (session.questions || []).map((q) => ({
-      ...q,
-      id: q._id,
-      question: q.question,
-      answer: q.answer || "",
-      options: q.options || [],
-      allowCustomAnswer: q.allowCustomAnswer ?? true,
-    })),
-  };
-}
-
 function authError(error) {
   const messages = {
     "auth/email-already-in-use": "An account with this email already exists.",
@@ -153,30 +136,31 @@ export async function listPlans() {
     request("/api/action-plans"), listExperiences(),
   ]);
   const byId = new Map(experiences.map((experience) => [experience.id, experience.title]));
-  return unwrapList(rawPlans).map((raw) => ({ ...mapPlan(raw), experienceTitle: raw.experienceTitle || byId.get(raw.experienceId) || "Experience" }));
+  return unwrapList(rawPlans).map((raw) => ({
+    ...mapPlan(raw),
+    experienceTitle: raw.experienceTitle || byId.get(String(raw.experienceId)) || "Experience",
+  }));
 }
 export async function getPlan(id) {
-  const plan = (await listPlans()).find((item) => item.id === id);
-  if (!plan) throw new Error("We couldn't find that plan.");
-  return plan;
+  const raw = await request(`/api/action-plans/${encodeURIComponent(id)}`);
+  const plan = mapPlan(raw.actionPlan ?? raw);
+  if (!plan?.id) throw new Error("We couldn't find that plan.");
+  return { ...plan, experienceTitle: plan.experienceTitle || "Experience" };
 }
 export async function createPlan({ experienceId, title, tasks }) {
   return mapPlan(await request("/api/action-plans", { method: "POST", body: { experienceId, title: title.trim(), tasks: tasks.map((t) => ({ title: t.title.trim() })) } }));
 }
-export async function acceptAiPlan({
-  experienceId,
-  planningSessionId,
-  title,
-  tasks,
-}) {
-  const data = await request(
-    `/api/ai/sessions/${planningSessionId}/accept`,
-    {
-      method: "POST",
-      body: { title, tasks },
-    }
-  );
-
+/** Ask Gemini for an action plan. Returns a preview only: nothing is saved yet. */
+export async function generateAiPlan(experienceId) {
+  const data = await request(`/api/ai/experiences/${encodeURIComponent(experienceId)}/plan`, { method: "POST" });
+  return data.preview;
+}
+/** Save the AI plan the student accepted. Rejecting never reaches the backend. */
+export async function acceptAiPlan({ experienceId, title, tasks }) {
+  const data = await request(`/api/ai/experiences/${encodeURIComponent(experienceId)}/accept`, {
+    method: "POST",
+    body: { title, tasks: tasks.map((t) => ({ title: t.title })) },
+  });
   return mapPlan(data.actionPlan);
 }
 export async function updateTaskStatus(planId, taskId, status) {
@@ -194,27 +178,4 @@ export async function getDashboard() {
     inProgress: active.filter((p) => p.tasks?.some((t) => t.status === "completed")).length,
     overallPercent: totalTasks ? Math.round(tasksCompleted / totalTasks * 100) : 0,
   };
-}
-
-// Gemini endpoints are intentionally not guessed. The UI can call these once the backend
-// team publishes the route contract; until then the experience journal remains usable.
-export async function startSession(experienceId) {
-  const data = await request("/api/ai/sessions", {
-    method: "POST",
-    body: { experienceId },
-  });
-  return mapSession(data.session)
-}
-export async function answerSession(sessionId, answer) {
-  const data = await request(`/api/ai/sessions/${sessionId}/answer`, {
-    method: "POST",
-    body: { answer }
-  });
-  return mapSession(data.session);
-}
-export async function generatePlan(sessionId) {
-  const data = await request(`/api/ai/sessions/${sessionId}/plan`, {
-    method: "POST",
-  });
-  return data.preview;
 }

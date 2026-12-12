@@ -1,8 +1,10 @@
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Bot, PenLine, SkipForward } from "lucide-react";
+import { CheckCircle2, PenLine, SkipForward } from "lucide-react";
 import Button from "../components/ui/Button";
+import AiPlanCard from "../components/plan/AiPlanCard";
 import { BackLink, ErrorNote, Spinner } from "../components/ui/Feedback";
 import useAsync from "../hooks/useAsync";
+import * as api from "../services/api";
 
 function Option({ icon: Icon, title, body, children }) {
   return (
@@ -23,7 +25,6 @@ export default function NextStep() {
   if (loading) return <Spinner />;
   if (error) return <ErrorNote message={error} />;
 
-
   return (
     <>
       <BackLink to={`/experiences/${id}`}>View entry</BackLink>
@@ -33,31 +34,21 @@ export default function NextStep() {
         <p className="mt-2 text-[0.95rem] text-muted">Your experience is safe either way. Nothing below is required.</p>
       </div>
 
-
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <Option icon={PenLine} title="Write your own plan" body="Add a plan title and your own tasks. It becomes active as soon as you save it.">
           <Button to={`/experiences/${id}/plan/new`} variant="secondary" className="w-full">Write my plan</Button>
         </Option>
 
-        <Option
-          icon={Bot}
-          title="Generate an action plan with AI"
-          body="Answer a few personalized reflection questions. Gemini will use your answers to create an action plan for you to review."
-        >
-          <Button
-            to={`/experiences/${id}/reflect`}
-            className="w-full"
-          >
-            Start guided reflection
-          </Button>
-        </Option>
+        {/* Same card as the experience page, so the AI flow has one implementation. */}
+        <AiPlanCard experience={exp} />
 
-        <Option icon={SkipForward} title="Skip for now" body="Keep the entry as a memory. You can plan or reflect later, or never.">
+        <Option icon={SkipForward} title="Skip for now" body="Keep the entry as a memory. You can plan later, or never.">
           <Button to="/dashboard" variant="secondary" className="w-full">Go to dashboard</Button>
         </Option>
       </div>
+
       <p className="mt-6 text-xs text-faint">
-        Prefer to reflect without AI? Re-read your <Link to={`/experiences/${id}`} className="underline underline-offset-4">entry</Link> any time.
+        Re-read your <Link to={`/experiences/${id}`} className="underline underline-offset-4">entry</Link> any time.
       </p>
     </>
   );
