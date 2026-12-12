@@ -72,16 +72,6 @@ const actionPlanSchema = new mongoose.Schema(
   }
 );
 
-actionPlanSchema.virtual("progress").get(function () {
-  if (this.tasks.length === 0) return 0;
 
-  const completedTasks = this.tasks.filter(
-    (task) => task.status === "completed"
-  ).length;
-
-  return Math.round(
-    (completedTasks / this.tasks.length) * 100
-  );
-});
 
 module.exports = mongoose.model("ActionPlan", actionPlanSchema);
