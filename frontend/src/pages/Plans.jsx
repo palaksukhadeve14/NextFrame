@@ -70,17 +70,19 @@ export function AIPlanReview() {
 
   // The preview lives only in memory. After a refresh it's gone, and nothing was saved.
   if (!preview || preview.experienceId !== experienceId) {
-    return (
-      <EmptyState
-        icon={Bot} title="This suggestion isn't available any more"
-        body="AI suggestions are only previews and aren't saved unless you accept them. You can generate a fresh one, or write your own plan."
-        action={<>
-          <Button to={`/experiences/${experienceId}/next`}>Back to next steps</Button>
-          <Button to={`/experiences/${experienceId}/plan/new`} variant="secondary">Write my own plan</Button>
-        </>}
-      />
-    );
-  }
+  return (
+    <EmptyState
+      icon={Bot}
+      title="This suggestion isn't available any more"
+      body="This AI preview is no longer available. Return to the next steps page to generate a fresh suggestion."
+      action={
+        <Button to={`/experiences/${experienceId}/next`}>
+          Back to next steps
+        </Button>
+      }
+    />
+  );
+}
 
   const accept = async () => {
     setBusy(true); setErr("");
