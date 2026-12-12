@@ -3,7 +3,6 @@ import { CheckCircle2, Bot, PenLine, SkipForward } from "lucide-react";
 import Button from "../components/ui/Button";
 import { BackLink, ErrorNote, Spinner } from "../components/ui/Feedback";
 import useAsync from "../hooks/useAsync";
-import * as api from "../services/api";
 
 function Option({ icon: Icon, title, body, children }) {
   return (
@@ -41,10 +40,16 @@ export default function NextStep() {
         </Option>
 
         <Option
-          icon={Bot} title="Generate an action plan with AI"
-          body="The guided reflection and Gemini plan preview are prepared in the interface. This option will be enabled once the backend Gemini endpoints are finalized."
+          icon={Bot}
+          title="Generate an action plan with AI"
+          body="Answer a few personalized reflection questions. Gemini will use your answers to create an action plan for you to review."
         >
-          <Button className="w-full" disabled>AI planning coming soon</Button>
+          <Button
+            to={`/experiences/${id}/reflect`}
+            className="w-full"
+          >
+            Start guided reflection
+          </Button>
         </Option>
 
         <Option icon={SkipForward} title="Skip for now" body="Keep the entry as a memory. You can plan or reflect later, or never.">
