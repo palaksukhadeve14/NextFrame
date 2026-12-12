@@ -1,6 +1,8 @@
 
 const Experience = require("../models/Experience");
 const User = require("../models/User");
+const ActionPlan = require("../models/ActionPlan");
+
 
 // Create a new experience
 const createExperience = async (req, res) => {
@@ -74,11 +76,33 @@ const getExperiences = async (req, res) => {
       userId: user._id,
     }).sort({ createdAt: -1 });
 
+    // How many action plans each entry already has (drives the card badge).
+    const planCounts = await ActionPlan.aggregate([
+      {
+        $match: {
+          userId: user._id,
+          experienceId: { $in: experiences.map((item) => item._id) },
+        },
+      },
+      { $group: { _id: "$experienceId", count: { $sum: 1 } } },
+    ]);
+
+    const countsByExperience = new Map(
+      planCounts.map((row) => [String(row._id), row.count])
+    );
+
+    const payload = experiences.map((experience) => {
+      const planCount = countsByExperience.get(String(experience._id)) ?? 0;
+
+      return { ...experience.toObject(), planCount, hasPlan: planCount > 0 };
+    });
+
     res.status(200).json({
       success: true,
-      count: experiences.length,
-      experiences,
+      count: payload.length,
+      experiences: payload,
     });
+
   } catch (error) {
     console.error("Get experiences error:", error.message);
 
@@ -115,10 +139,19 @@ const getExperienceById = async (req, res) => {
       });
     }
 
+    // Every saved plan for this entry, oldest first. The details page needs
+    // the real state: is there already an AI plan, and is the limit reached?
+    const plans = await ActionPlan.find({
+      userId: user._id,
+      experienceId: experience._id,
+    }).sort({ createdAt: 1 });
+
     res.status(200).json({
       success: true,
       experience,
+      plans,
     });
+
   } catch (error) {
     console.error("Get experience error:", error.message);
 

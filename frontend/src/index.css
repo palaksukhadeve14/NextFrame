@@ -1,111 +1,106 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+@import "tailwindcss";
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+/* Fonts are bundled through npm (@fontsource) so the app works offline. */
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/jetbrains-mono";
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@theme {
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
+  /* NextFrame palette (sage / forest / lime). Light theme: "ink" = surfaces, "paper" = text. */
+  --color-ink-950: #fbfaf7;
+  --color-ink-900: #f5f4ef;
+  --color-ink-850: #ecebe4;
+  --color-ink-800: #e6e5dd;
+  --color-ink-700: #d5d9cb;
+  --color-ink-600: #b5bfab;
+  --color-line: #c9cdbd;
+  --color-frame: #335c4e;
+  --color-frame-soft: #5f7865;
+  --color-paper: #14261e;
+  --color-lilac: #335c4e;
+  --color-muted: #566860;
+  --color-faint: #6f7d74;
+  --color-zest: #c6de7c;
+  --color-sage: #adbba4;
+  --color-mist: #dfe3d5;
+  --color-ok: #2f7d57;
+  --color-warn: #a06a12;
+  --color-bad: #b53d3d;
+
+  /* Sharp, square shapes everywhere. */
+  --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0;
+  --radius-xl: 0; --radius-2xl: 0; --radius-3xl: 0; --radius-4xl: 0;
+}
+
+@layer base {
+  html { color-scheme: light; scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background-color: #dcdbd2;
+    background-image: linear-gradient(180deg, #d3d6c8 0%, #dedcd3 70%, #e4e6d2 100%);
+    background-attachment: fixed;
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.015em; }
+  :focus-visible { outline: 2px solid var(--color-frame); outline-offset: 2px; }
+  ::selection { background: var(--color-frame); color: #fff; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+@layer components {
+  .nf-eyebrow {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--color-muted);
   }
+  .nf-eyebrow::before { content: ""; width: 0.5rem; height: 0.5rem; background: var(--color-frame); }
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+  /* Square card: crisp forest border with a hard lime offset. */
+  .nf-card {
+    background: var(--color-ink-900);
+    border: 1px solid var(--color-frame);
+    box-shadow: 3px 3px 0 var(--color-zest);
   }
-}
+  a.nf-card, .nf-lift { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  a.nf-card:hover, .nf-lift:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--color-zest); }
 
-body {
-  margin: 0;
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+  .nf-input {
+    width: 100%; background: var(--color-ink-950); border: 1px solid var(--color-ink-600);
+    padding: 0.55rem 0.8rem; font-size: 0.9rem; color: var(--color-paper); transition: border-color 0.15s;
   }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
+  .nf-input::placeholder { color: var(--color-faint); }
+  .nf-input:hover { border-color: var(--color-frame-soft); }
+  .nf-input:focus { border-color: var(--color-frame); outline: none; box-shadow: 3px 3px 0 var(--color-zest); }
+  .nf-input[aria-invalid="true"] { border-color: var(--color-bad); }
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+/* Flat sage + lime wash (no blur) for hero areas */
+.nf-aurora { position: relative; overflow: hidden; isolation: isolate; }
+.nf-aurora::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(135deg, rgba(198, 222, 124, 0.35) 0%, transparent 40%), linear-gradient(315deg, rgba(173, 187, 164, 0.45) 0%, transparent 45%);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+@keyframes nf-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.nf-rise { animation: nf-rise 0.4s ease-out both; }
+
+@keyframes nf-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.nf-float { animation: nf-float 5s ease-in-out infinite; }
+.nf-float-slow { animation: nf-float 7s ease-in-out -2s infinite; }
+
+@keyframes nf-marquee { to { transform: translateX(-50%); } }
+.nf-marquee { animation: nf-marquee 45s linear infinite; }
+.nf-marquee:hover { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-float, .nf-float-slow, .nf-marquee { animation: none !important; }
 }

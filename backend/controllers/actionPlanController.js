@@ -1,7 +1,24 @@
-
 const ActionPlan = require("../models/ActionPlan");
 const User = require("../models/User");
 const Experience = require("../models/Experience");
+const {
+  createActionPlanWithLimits,
+  PlanLimitError,
+} = require("../services/actionPlanService");
+
+// Shape a plan the way the frontend expects: experienceId stays a plain id,
+// with the experience title alongside it so cards and links stay correct.
+function toPlanResponse(plan) {
+  const raw = plan.toObject ? plan.toObject() : plan;
+  const experience = raw.experienceId;
+
+  return {
+    ...raw,
+    experienceId: experience?._id ?? experience ?? null,
+    experienceTitle: experience?.eventName ?? "Experience",
+    experienceType: experience?.experienceType ?? null,
+  };
+}
 
 // Create a personal action plan
 const createActionPlan = async (req, res) => {
@@ -32,22 +49,27 @@ const createActionPlan = async (req, res) => {
       });
     }
 
-    if (!title || !Array.isArray(tasks) || tasks.length === 0) {
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      !Array.isArray(tasks) ||
+      tasks.length === 0 ||
+      tasks.some((task) => typeof task?.title !== "string" || !task.title.trim())
+    ) {
       return res.status(400).json({
         success: false,
         message: "Title and at least one task are required.",
       });
     }
 
-    const actionPlan = await ActionPlan.create({
+    // Enforces both rules (max two plans, max one AI plan) and never
+    // overwrites an existing plan - every call inserts a new document.
+    const actionPlan = await createActionPlanWithLimits({
       userId: user._id,
-      experienceId,
-      title,
+      experienceId: experience._id,
+      title: title.trim(),
       source: "student",
-      status: "active",
-      tasks: tasks.map((task) => ({
-        title: task.title,
-      })),
+      tasks: tasks.map((task) => ({ title: task.title.trim() })),
     });
 
     res.status(201).json({
@@ -56,6 +78,13 @@ const createActionPlan = async (req, res) => {
       actionPlan,
     });
   } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     console.error("Create action plan error:", error.message);
 
     res.status(500).json({
@@ -64,6 +93,7 @@ const createActionPlan = async (req, res) => {
     });
   }
 };
+
 
 // Get all action plans of the logged-in user
 const getActionPlans = async (req, res) => {
@@ -85,11 +115,14 @@ const getActionPlans = async (req, res) => {
       .populate("experienceId", "eventName experienceType")
       .sort({ createdAt: -1 });
 
+    const plans = actionPlans.map(toPlanResponse);
+
     res.status(200).json({
       success: true,
-      count: actionPlans.length,
-      actionPlans,
+      count: plans.length,
+      actionPlans: plans,
     });
+
   } catch (error) {
     console.error("Get action plans error:", error.message);
 
@@ -137,7 +170,7 @@ const updateTaskStatus = async (req, res) => {
 
     const { status } = req.body;
 
-    if (!["pending", "completed"].includes(status)) {
+    if (!["active", "completed"].includes(status)) {
       return res.status(400).json({
         success: false,
         message: "Invalid task status.",
@@ -185,8 +218,50 @@ const updateTaskStatus = async (req, res) => {
 };
 
 
+// Get one action plan by its own id (ownership enforced)
+const getActionPlanById = async (req, res) => {
+  try {
+    const user = await User.findOne({
+      firebaseUid: req.user.uid,
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User profile not found.",
+      });
+    }
+
+    const actionPlan = await ActionPlan.findOne({
+      _id: req.params.id,
+      userId: user._id,
+    }).populate("experienceId", "eventName experienceType");
+
+    if (!actionPlan) {
+      return res.status(404).json({
+        success: false,
+        message: "Action plan not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      actionPlan: toPlanResponse(actionPlan),
+    });
+  } catch (error) {
+    console.error("Get action plan error:", req.params.id, error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch action plan.",
+    });
+  }
+};
+
 module.exports = {
   createActionPlan,
   getActionPlans,
-  updateTaskStatus
+  getActionPlanById,
+  updateTaskStatus,
 };
+

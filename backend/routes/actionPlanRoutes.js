@@ -6,6 +6,7 @@ const { verifyFirebaseToken } = require("../middleware/authMiddleware");
 const {
   createActionPlan,
   getActionPlans,
+  getActionPlanById,
   updateTaskStatus
 } = require("../controllers/actionPlanController");
 
@@ -17,6 +18,9 @@ router.post("/", createActionPlan);
 
 // Get all action plans of the logged-in user
 router.get("/", getActionPlans);
+
+// Get one action plan by its own id
+router.get("/:id", getActionPlanById);
 
 router.patch("/:id/tasks/:taskId", updateTaskStatus);
 

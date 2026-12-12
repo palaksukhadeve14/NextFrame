@@ -34,9 +34,11 @@ const actionPlanSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Legacy: the reflection session that produced this plan, when it came
+    // from the retired reflection interview. Kept so existing records keep
+    // their reference; new plans leave it null.
     planningSessionId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "PlanningSession",
       default: null,
     },
 
@@ -72,16 +74,17 @@ const actionPlanSchema = new mongoose.Schema(
   }
 );
 
-actionPlanSchema.virtual("progress").get(function () {
-  if (this.tasks.length === 0) return 0;
-
-  const completedTasks = this.tasks.filter(
-    (task) => task.status === "completed"
-  ).length;
-
-  return Math.round(
-    (completedTasks / this.tasks.length) * 100
-  );
-});
+// Rule: a student may have at most ONE AI-generated plan per experience.
+// The total-of-two rule is enforced by the ActionPlanQuota counter.
+// Note: there is deliberately no unique index on userId + experienceId alone,
+// because two plans may reference the same experience.
+actionPlanSchema.index(
+  { userId: 1, experienceId: 1 },
+  {
+    unique: true,
+    name: "one_ai_plan_per_experience",
+    partialFilterExpression: { source: "ai" },
+  }
+);
 
 module.exports = mongoose.model("ActionPlan", actionPlanSchema);

@@ -1,10 +1,10 @@
-
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
 const userRoutes=require("./routes/userRoutes")
 const experienceRoutes=require("./routes/experienceRoutes")
 const actionPlanRoutes = require("./routes/actionPlanRoutes");
+const aiRoutes = require("./routes/aiRoutes");
 
 const connectDB = require("./config/db");
 
@@ -20,8 +20,8 @@ app.use(express.json());
 app.use("/api/users",userRoutes);
 app.use("/api/experiences",experienceRoutes);
 app.use("/api/action-plans",actionPlanRoutes);
+app.use("/api/ai", aiRoutes);
 
-app.use(express.json());
 
 // Health check route
 app.get("/", (req, res) => {
