@@ -1,28 +1,50 @@
+
 /** Colour tiles from the palette: deep forest, lime, sage, mist. Picks one steadily from a key (string or index). */
-const TILES = ["bg-frame text-ink-900", "bg-zest text-paper", "bg-sage text-paper", "bg-mist text-paper"];
+const TILES = [
+  "bg-frame text-ink-900",
+  "bg-zest text-paper",
+  "bg-sage text-paper",
+  "bg-mist text-paper",
+];
+
 export const tileTone = (key) => {
-  const n = typeof key === "number" ? key : [...String(key)].reduce((a, c) => a + c.charCodeAt(0), 0);
-  return TILES[n % TILES.length];
+  const n =
+    typeof key === "number"
+      ? key
+      : [...String(key)].reduce((a, c) => a + c.charCodeAt(0), 0);
+
+  return TILES[((n % TILES.length) + TILES.length) % TILES.length];
 };
 
 export const cx = (...parts) => parts.filter(Boolean).join(" ");
 
 export const formatDate = (iso) =>
-  iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+  iso
+    ? new Date(iso).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
 
-export const truncate = (text = "", n = 140) => (text.length > n ? `${text.slice(0, n).trim()}…` : text);
+export const truncate = (text = "", n = 140) =>
+  typeof text === "string" && text.length > n
+    ? `${text.slice(0, n).trim()}…`
+    : typeof text === "string"
+      ? text
+      : "";
 
-/** Prefers the progress the backend returned with the plan; falls back to counting tasks. */
 /** Calculates plan progress directly from its tasks. */
 export const planProgress = (plan) => {
-  const total = plan.tasks.length;
-  const done = plan.tasks.filter(
-    (task) => task.status === "completed"
+  const tasks = Array.isArray(plan?.tasks) ? plan.tasks : [];
+  const total = tasks.length;
+  const done = tasks.filter(
+    (task) => task?.status === "completed"
   ).length;
 
   return {
     total,
     done,
-    percent: Math.round((done / total) * 100),
+    percent: total === 0 ? 0 : Math.round((done / total) * 100),
   };
 };

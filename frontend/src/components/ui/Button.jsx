@@ -31,7 +31,33 @@ export default function Button({
       {IconRight && !loading && <IconRight size={15} />}
     </>
   );
-  if (to) return <Link to={to} className={classes} {...rest}>{content}</Link>;
+  if (to) {
+  const { onClick, tabIndex, ...linkProps } = rest;
+  const isDisabled = disabled || loading;
+
+  return (
+    <Link
+      to={to}
+      className={cx(
+        classes,
+        isDisabled && "pointer-events-none opacity-50 cursor-not-allowed"
+      )}
+      aria-disabled={isDisabled || undefined}
+      tabIndex={isDisabled ? -1 : tabIndex}
+      onClick={(event) => {
+        if (isDisabled) {
+          event.preventDefault();
+          return;
+        }
+
+        onClick?.(event);
+      }}
+      {...linkProps}
+    >
+      {content}
+    </Link>
+  );
+}
   return (
     <button type={type} className={classes} disabled={disabled || loading} {...rest}>
       {content}
