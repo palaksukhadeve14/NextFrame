@@ -1,122 +1,50 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { Route, Routes } from "react-router-dom";
+import PublicLayout from "./components/layout/PublicLayout";
+import AppLayout from "./components/layout/AppLayout";
+import { GuestRoute, ProtectedRoute } from "./components/layout/RouteGuards";
+import Landing from "./pages/Landing";
+import { Login, Register } from "./pages/Auth";
+import { Profile, ProfileSetup } from "./pages/ProfilePage";
+import Dashboard from "./pages/Dashboard";
+import { CreateExperience, ExperienceDetails, ExperienceForm, MyExperiences } from "./pages/Experiences";
+import Reflection from "./pages/Reflection";
+import NextStep from "./pages/NextStep";
+import { AIPlanReview, MyPlans, MyProgress, PlanDetails, PlanEditor } from "./pages/Plans";
+import NotFound from "./pages/NotFound";
 
-function App() {
-  const [count, setCount] = useState(0)
-
+export default function App() {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route index element={<Landing />} />
+      </Route>
 
-      <div className="ticks"></div>
+      <Route element={<GuestRoute />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+      </Route>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <Route element={<ProtectedRoute />}>
+        <Route path="/profile-setup" element={<ProfileSetup />} />
+        <Route element={<AppLayout />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/experiences" element={<MyExperiences />} />
+          <Route path="/experiences/new" element={<CreateExperience />} />
+          <Route path="/experiences/new/:template" element={<ExperienceForm />} />
+          <Route path="/experiences/:id" element={<ExperienceDetails />} />
+          <Route path="/experiences/:id/edit" element={<ExperienceForm />} />
+          <Route path="/experiences/:id/next" element={<NextStep />} />
+          <Route path="/experiences/:id/reflect" element={<Reflection />} />
+          <Route path="/experiences/:experienceId/plan/new" element={<PlanEditor />} />
+          <Route path="/experiences/:experienceId/plan/review" element={<AIPlanReview />} />
+          <Route path="/plans" element={<MyPlans />} />
+          <Route path="/plans/:id" element={<PlanDetails />} />
+          <Route path="/progress" element={<MyProgress />} />
+          <Route path="/profile" element={<Profile />} />
+        </Route>
+      </Route>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
 }
-
-export default App
