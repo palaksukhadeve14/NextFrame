@@ -11,7 +11,6 @@ export function Navbar() {
         <Logo />
         <div className="hidden items-center gap-7 text-[0.82rem] text-muted md:flex">
           <Link to="/#how" className="hover:text-paper">How to Start</Link>
-          <Link to="/#reflection" className="hover:text-paper">AI Reflection</Link>
           <Link to="/#control" className="hover:text-paper">Your Control</Link>
         </div>
         <div className="flex items-center gap-2">
