@@ -47,11 +47,29 @@ function mapTask(task) { return { ...task, id: idOf(task) }; }
 function mapPlan(raw) {
   raw = raw?.actionPlan ?? raw?.updatedPlan ?? raw?.plan ?? raw;
   if (!raw) return raw;
+
   const tasks = (raw.tasks ?? []).map(mapTask);
-  const completed = tasks.filter((t) => t.status === "completed").length;
+
   return {
-    ...raw, id: idOf(raw), tasks,
-    progress: raw.progress ?? { total: tasks.length, completed, percent: tasks.length ? Math.round(completed / tasks.length * 100) : 0 },
+    ...raw,
+    id: idOf(raw),
+    tasks,
+  };
+}
+function mapSession(session) {
+  if (!session) return null;
+
+  return {
+    ...session,
+    id: session._id,
+    questions: (session.questions || []).map((q) => ({
+      ...q,
+      id: q._id,
+      question: q.question,
+      answer: q.answer || "",
+      options: q.options || [],
+      allowCustomAnswer: q.allowCustomAnswer ?? true,
+    })),
   };
 }
 
@@ -145,8 +163,21 @@ export async function getPlan(id) {
 export async function createPlan({ experienceId, title, tasks }) {
   return mapPlan(await request("/api/action-plans", { method: "POST", body: { experienceId, title: title.trim(), tasks: tasks.map((t) => ({ title: t.title.trim() })) } }));
 }
-export async function acceptAiPlan() {
-  throw new Error("AI plan acceptance is not connected yet. The Gemini backend endpoint has not been finalized. You can write and save your own plan instead.");
+export async function acceptAiPlan({
+  experienceId,
+  planningSessionId,
+  title,
+  tasks,
+}) {
+  const data = await request(
+    `/api/ai/sessions/${planningSessionId}/accept`,
+    {
+      method: "POST",
+      body: { title, tasks },
+    }
+  );
+
+  return mapPlan(data.actionPlan);
 }
 export async function updateTaskStatus(planId, taskId, status) {
   return mapPlan(await request(`/api/action-plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}`, { method: "PATCH", body: { status } }));
@@ -167,6 +198,23 @@ export async function getDashboard() {
 
 // Gemini endpoints are intentionally not guessed. The UI can call these once the backend
 // team publishes the route contract; until then the experience journal remains usable.
-export async function startSession() { throw new Error("Guided AI reflection will be available when the Gemini backend routes are finalized."); }
-export async function answerSession() { throw new Error("Guided AI reflection will be available when the Gemini backend routes are finalized."); }
-export async function generatePlan() { throw new Error("AI plan generation is not connected yet. You can write your own plan now."); }
+export async function startSession(experienceId) {
+  const data = await request("/api/ai/sessions", {
+    method: "POST",
+    body: { experienceId },
+  });
+  return mapSession(data.session)
+}
+export async function answerSession(sessionId, answer) {
+  const data = await request(`/api/ai/sessions/${sessionId}/answer`, {
+    method: "POST",
+    body: { answer }
+  });
+  return mapSession(data.session);
+}
+export async function generatePlan(sessionId) {
+  const data = await request(`/api/ai/sessions/${sessionId}/plan`, {
+    method: "POST",
+  });
+  return data.preview;
+}
