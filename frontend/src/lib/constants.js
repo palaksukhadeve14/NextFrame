@@ -160,8 +160,13 @@ export const PLAN_STATUS = {
 };
 
 export const INTEREST_SUGGESTIONS = [
-  "Web Development", "Artificial Intelligence", "Hackathons", "Design", "Music",
-  "Public Speaking", "Startups", "Travel", "Writing", "Data Science", "Photography", "Volunteering",
+  "Design",
+  "Music",
+  "Public Speaking",
+  "Travel",
+  "Writing",
+  "Photography",
+  "Volunteering",
 ];
 
 export const MAX_REFLECTION_QUESTIONS = 4;
