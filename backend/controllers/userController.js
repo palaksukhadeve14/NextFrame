@@ -3,51 +3,72 @@ const User = require("../models/User");
 
 const syncUser = async (req, res) => {
   try {
-    const { name } = req.body;
+    const { uid, email } = req.user;
+    const name = (req.body.name || req.user.name || "Student").trim();
 
-    // Get verified details from Firebase token
-    const firebaseUid = req.user.uid;
-    const email = req.user.email;
-
-    if (!name || !email) {
-      return res.status(400).json({
-        success: false,
-        message: "Name and email are required.",
-      });
-    }
-
-    // Find existing user or create a new profile
     const user = await User.findOneAndUpdate(
-      { firebaseUid },
+      { firebaseUid: uid },
       {
-        $set: {
-          name,
-          email,
-        },
-        $setOnInsert: {
-          interests: [],
-        },
+        $set: { name, email },
+        $setOnInsert: { interests: [] },
       },
-      {
-        returnDocument:"after",
-        upsert: true,
-        runValidators: true,
-      }
+      { upsert: true, returnDocument: "after", runValidators: true }
     );
 
-    res.status(200).json({
-      success: true,
-      message: "User profile synced successfully.",
-      user,
-    });
+    res.json({ success: true, user });
   } catch (error) {
     console.error("User sync error:", error.message);
-
-    res.status(500).json({
-      success: false,
-      message: "Unable to sync user profile.",
-    });
+    res.status(500).json({ success: false, message: "Unable to sync profile." });
   }
 };
 
-module.exports = { syncUser };
+const getProfile = async (req, res) => {
+  try {
+    const user = await User.findOne({ firebaseUid: req.user.uid });
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "Profile not found." });
+    }
+
+    res.json({ success: true, user });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Unable to fetch profile." });
+  }
+};
+
+const updateProfile = async (req, res) => {
+  try {
+    const { name, interests } = req.body;
+    const cleaned = [...new Set(
+      (Array.isArray(interests) ? interests : [])
+        .filter((item) => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )];
+
+    if (!name?.trim() || cleaned.length === 0 || cleaned.length > 12) {
+      return res.status(400).json({
+        success: false,
+        code: "PROFILE_INCOMPLETE",
+        message: "Enter your name and select 1–12 interests.",
+      });
+    }
+
+    const user = await User.findOneAndUpdate(
+      { firebaseUid: req.user.uid },
+      { $set: { name: name.trim(), interests: cleaned } },
+      { returnDocument: "after", runValidators: true }
+    );
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "Profile not found. Sync your account first." });
+    }
+
+    res.json({ success: true, user });
+  } catch (error) {
+    console.error("Profile update error:", error.message);
+    res.status(500).json({ success: false, message: "Unable to save profile." });
+  }
+};
+
+module.exports = { syncUser, getProfile, updateProfile };

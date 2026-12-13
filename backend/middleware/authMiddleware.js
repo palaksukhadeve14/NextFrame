@@ -1,11 +1,10 @@
-
 const { auth } = require("../config/firebase");
+const User = require("../models/User");
 
 const verifyFirebaseToken = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
-    // Check if Authorization header exists
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({
         success: false,
@@ -13,18 +12,11 @@ const verifyFirebaseToken = async (req, res, next) => {
       });
     }
 
-    // Extract token
     const token = authHeader.split(" ")[1];
-
-    // Verify token using Firebase
     const decodedToken = await auth.verifyIdToken(token);
 
-    // Store verified user information
     req.user = decodedToken;
-
-    // Continue to the next middleware/controller
     next();
-
   } catch (error) {
     console.error("Authentication error:", error.message);
 
@@ -35,4 +27,43 @@ const verifyFirebaseToken = async (req, res, next) => {
   }
 };
 
-module.exports = { verifyFirebaseToken };
+/**
+ * Allows access only when the authenticated student
+ * has a MongoDB profile with at least one valid interest.
+ */
+const requireCompletedProfile = async (req, res, next) => {
+  try {
+    const user = await User.findOne({
+      firebaseUid: req.user.uid,
+    }).select("interests");
+
+    const interests = Array.isArray(user?.interests)
+      ? user.interests
+          .filter((interest) => typeof interest === "string")
+          .map((interest) => interest.trim())
+          .filter(Boolean)
+      : [];
+
+    if (!user || interests.length === 0) {
+      return res.status(403).json({
+        success: false,
+        code: "PROFILE_INCOMPLETE",
+        message: "Please complete your profile by selecting at least one interest.",
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error("Profile completion check error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to verify profile completion.",
+    });
+  }
+};
+
+module.exports = {
+  verifyFirebaseToken,
+  requireCompletedProfile,
+};

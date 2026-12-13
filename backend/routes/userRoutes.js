@@ -1,12 +1,17 @@
-
 const express = require("express");
-
 const router = express.Router();
 
 const { verifyFirebaseToken } = require("../middleware/authMiddleware");
-const { syncUser } = require("../controllers/userController");
+const {
+  syncUser,
+  getProfile,
+  updateProfile,
+} = require("../controllers/userController");
 
-// Sync Firebase user with MongoDB profile
-router.post("/sync", verifyFirebaseToken, syncUser);
+router.use(verifyFirebaseToken);
+
+router.post("/sync", syncUser);
+router.get("/profile", getProfile);
+router.put("/profile", updateProfile);
 
 module.exports = router;

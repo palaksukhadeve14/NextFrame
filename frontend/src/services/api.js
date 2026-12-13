@@ -21,8 +21,10 @@ async function request(path, { method = "GET", body, authenticated = true } = {}
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401) throw new Error("Your session has expired. Please log in again.");
-    throw new Error(payload.message || payload.error || `Request failed (${response.status}).`);
+    const error = new Error(payload.message || payload.error || `Request failed (${response.status}).`);
+    error.code = payload.code;
+    error.status = response.status;
+    throw error;
   }
   return payload.data ?? payload;
 }
@@ -47,14 +49,7 @@ function mapTask(task) { return { ...task, id: idOf(task) }; }
 function mapPlan(raw) {
   raw = raw?.actionPlan ?? raw?.updatedPlan ?? raw?.plan ?? raw;
   if (!raw) return raw;
-
-  const tasks = (raw.tasks ?? []).map(mapTask);
-
-  return {
-    ...raw,
-    id: idOf(raw),
-    tasks,
-  };
+  return { ...raw, id: idOf(raw), tasks: (raw.tasks ?? []).map(mapTask) };
 }
 function authError(error) {
   const messages = {
@@ -69,6 +64,21 @@ function authError(error) {
   };
   return new Error(messages[error.code] || error.message || "Authentication failed.");
 }
+
+function mapUser(profile, firebaseUser, fallbackName = "") {
+  const interests = Array.isArray(profile.interests) ? profile.interests : [];
+  return {
+    ...profile,
+    id: idOf(profile),
+    name: fallbackName || firebaseUser.displayName || profile.name || "",
+    email: firebaseUser.email,
+    interests,
+    profileComplete: interests.some(
+      (item) => typeof item === "string" && item.trim()
+    ),
+  };
+}
+
 export async function register({ name, email, password }) {
   if (!firebaseConfigured) throw new Error(firebaseConfigError);
   try {
@@ -77,6 +87,7 @@ export async function register({ name, email, password }) {
     return await syncProfile({ name: name.trim() });
   } catch (error) { throw error.code ? authError(error) : error; }
 }
+
 export async function login({ email, password }) {
   if (!firebaseConfigured) throw new Error(firebaseConfigError);
   try {
@@ -84,27 +95,53 @@ export async function login({ email, password }) {
     return await syncProfile({ name: credential.user.displayName || "" });
   } catch (error) { throw error.code ? authError(error) : error; }
 }
+
 export async function syncProfile({ name }) {
   const user = auth?.currentUser;
+
   if (!user) throw new Error("Please log in to continue.");
-  const result = await request("/api/users/sync", { method: "POST", body: { name: name || user.displayName || "Student" } });
-  const profile = result.user ?? result;
-  return { ...profile, id: idOf(profile), name: profile.name || name || user.displayName || "Student", email: user.email, interests: profile.interests || [], profileComplete: Boolean(profile.name || name || user.displayName) };
+
+  const registeredName = name || user.displayName || "";
+
+  const result = await request("/api/users/sync", {
+    method: "POST",
+    body: { name: registeredName },
+  });
+
+  return mapUser(result.user ?? result, user, registeredName);
 }
-export async function logout() { if (auth) await signOut(auth); }
+
+export async function logout() {
+  if (auth) await signOut(auth);
+}
+
 export async function getMe() {
   if (!firebaseConfigured || !auth?.currentUser) return null;
   try { return await syncProfile({ name: auth.currentUser.displayName || "" }); }
-  catch (error) { if (/expired|unauthenticated|invalid/i.test(error.message)) return null; throw error; }
+  catch (error) {
+    if (/expired|unauthenticated|invalid/i.test(error.message)) return null;
+    throw error;
+  }
 }
+
 export async function updateProfile({ name, interests }) {
   const user = auth?.currentUser;
   if (!user) throw new Error("Please log in to continue.");
+
+  const cleanedInterests = [...new Set(
+    (Array.isArray(interests) ? interests : [])
+      .filter((item) => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean)
+  )];
+
+  const result = await request("/api/users/profile", {
+    method: "PUT",
+    body: { name: name.trim(), interests: cleanedInterests },
+  });
+
   await updateFirebaseProfile(user, { displayName: name.trim() });
-  const synced = await syncProfile({ name: name.trim() });
-  // The supplied backend contract exposes name synchronization only. Interests are kept in
-  // the current client session until a profile-update endpoint is added by the backend.
-  return { ...synced, interests: interests ?? synced.interests ?? [] };
+  return mapUser(result.user ?? result, user, name.trim());
 }
 
 export async function listExperiences() {

@@ -15,7 +15,10 @@ export const registerSchema = z.object({
 
 export const profileSchema = z.object({
   name: required("Name").max(60, "Keep your name under 60 characters"),
-  interests: z.array(z.string()).max(12, "Pick up to 12 interests"),
+  interests: z
+    .array(z.string())
+    .min(1, "Select at least one interest to continue")
+    .max(12, "Pick up to 12 interests"),
 });
 
 export const experienceSchema = z.object({

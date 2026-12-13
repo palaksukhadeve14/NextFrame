@@ -1,7 +1,6 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, Sparkles, PenLine, ArrowRight } from "lucide-react";
+import { Bot, Sparkles, ArrowRight } from "lucide-react";
 import Button from "../ui/Button";
 import { ErrorNote } from "../ui/Feedback";
 import { MAX_PLANS_PER_EXPERIENCE } from "../../lib/constants";
@@ -120,22 +119,13 @@ export default function AiPlanCard({ experience, className = "" }) {
           experience.
         </p>
 
-        <div className="mt-4 space-y-2">
+        <div className="mt-4">
           <Button
             to={`/plans/${aiPlan.id}`}
             className="w-full"
             iconRight={ArrowRight}
           >
             View your AI plan
-          </Button>
-
-          <Button
-            to={`/experiences/${experienceId}/plan/new`}
-            variant="secondary"
-            icon={PenLine}
-            className="w-full"
-          >
-            Write your own plan
           </Button>
         </div>
 
@@ -166,7 +156,7 @@ export default function AiPlanCard({ experience, className = "" }) {
         </div>
       )}
 
-      <div className="mt-4 space-y-2">
+      <div className="mt-4">
         <Button
           onClick={generate}
           loading={busy}
@@ -179,16 +169,6 @@ export default function AiPlanCard({ experience, className = "" }) {
             : error
               ? "Try again"
               : "Plan Next Steps with AI"}
-        </Button>
-
-        <Button
-          to={`/experiences/${experienceId}/plan/new`}
-          variant="secondary"
-          icon={PenLine}
-          className="w-full"
-          disabled={busy}
-        >
-          Write your own plan
         </Button>
       </div>
 
