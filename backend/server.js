@@ -8,13 +8,14 @@ const actionPlanRoutes = require("./routes/actionPlanRoutes");
 const aiRoutes = require("./routes/aiRoutes");
 
 const connectDB = require("./config/db");
+const { corsOptions } = require("./config/corsOptions");
 
 const app = express();
 
 // Middleware
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+    ...corsOptions,
   })
 );
 

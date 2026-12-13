@@ -86,12 +86,38 @@ function mapUser(profile, firebaseUser, fallbackName = "") {
 
 export async function register({ name, email, password }) {
   if (!firebaseConfigured) throw new Error(firebaseConfigError);
+
+  let credential;
   try {
-    const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  } catch (error) {
+    // Only account creation fails with an authentication error (email taken, weak password).
+    throw error.code ? authError(error) : error;
+  }
+
+  // The account exists from here on. Nothing below may be reported as a failed
+  // registration, or the student is stranded with an account they cannot use.
+  try {
     await updateFirebaseProfile(credential.user, { displayName: name.trim() });
+  } catch (error) {
+    console.error("[NextFrame] could not set the display name:", error);
+  }
+
+  try {
     return await syncProfile({ name: name.trim() });
-  } catch (error) { throw error.code ? authError(error) : error; }
+  } catch (error) {
+    // Still signed in: the next sync (login or reload) creates the profile.
+    console.error("[NextFrame] profile sync failed after signup:", error);
+    return {
+      id: credential.user.uid,
+      name: name.trim() || credential.user.displayName || "",
+      email: credential.user.email,
+      interests: [],
+      profileComplete: false,
+    };
+  }
 }
+
 
 export async function login({ email, password }) {
   if (!firebaseConfigured) throw new Error(firebaseConfigError);

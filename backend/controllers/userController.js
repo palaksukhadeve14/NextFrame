@@ -56,8 +56,12 @@ const updateProfile = async (req, res) => {
 
     const user = await User.findOneAndUpdate(
       { firebaseUid: req.user.uid },
-      { $set: { name: name.trim(), interests: cleaned } },
-      { returnDocument: "after", runValidators: true }
+      {
+        $set: { name: name.trim(), interests: cleaned },
+        // Recreates the profile if the first sync after signup never landed.
+        $setOnInsert: { email: req.user.email },
+      },
+      { upsert: true, returnDocument: "after", runValidators: true }
     );
 
     if (!user) {
