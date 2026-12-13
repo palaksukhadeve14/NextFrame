@@ -1,4 +1,3 @@
-
 const User = require("../models/User");
 const Experience = require("../models/Experience");
 const ActionPlan = require("../models/ActionPlan");
@@ -10,21 +9,20 @@ const {
   MAX_PLANS_PER_EXPERIENCE,
 } = require("../services/actionPlanService");
 
-// Get the MongoDB user associated with the verified Firebase account
 async function getCurrentUser(req) {
   return User.findOne({ firebaseUid: req.user.uid });
 }
 
-// Load an experience, but only if it belongs to the signed-in student
 async function getOwnedExperience(user, experienceId) {
-  return Experience.findOne({ _id: experienceId, userId: user._id });
+  return Experience.findOne({
+    _id: experienceId,
+    userId: user._id,
+  });
 }
 
 const planLimitMessage = (count) =>
   `This experience already has ${count} action plans, which is the maximum of ${MAX_PLANS_PER_EXPERIENCE}. Open one of your existing plans to keep tracking progress.`;
 
-// Generate an AI plan preview from the saved experience.
-// Nothing is written to the database here: the student must accept it first.
 const generatePlan = async (req, res) => {
   try {
     const user = await getCurrentUser(req);
@@ -36,7 +34,10 @@ const generatePlan = async (req, res) => {
       });
     }
 
-    const experience = await getOwnedExperience(user, req.params.experienceId);
+    const experience = await getOwnedExperience(
+      user,
+      req.params.experienceId
+    );
 
     if (!experience) {
       return res.status(404).json({
@@ -57,7 +58,6 @@ const generatePlan = async (req, res) => {
       }).select("_id"),
     ]);
 
-    // One AI plan per experience, and never more than two plans in total.
     if (existingAiPlan) {
       return res.status(409).json({
         success: false,
@@ -85,22 +85,39 @@ const generatePlan = async (req, res) => {
       },
     });
   } catch (error) {
-    // Log the technical detail, show the student something friendly.
-    console.error(
-      "Generate AI action plan error:",
-      req.params.experienceId,
-      error.message
-    );
+    console.error("Generate AI action plan error:", {
+      experienceId: req.params.experienceId,
+      code: error.code,
+      status: error.status,
+      message: error.message,
+    });
+
+    if (error.code === "GEMINI_QUOTA_EXCEEDED") {
+      return res.status(429).json({
+        success: false,
+        code: "GEMINI_QUOTA_EXCEEDED",
+        message:
+          "The AI usage limit has been reached. Please try generating your plan again after the quota resets.",
+      });
+    }
+
+    if (error.code === "GEMINI_CONFIG_ERROR") {
+      return res.status(503).json({
+        success: false,
+        code: "GEMINI_CONFIG_ERROR",
+        message: "AI planning is temporarily unavailable.",
+      });
+    }
 
     return res.status(502).json({
       success: false,
+      code: error.code || "AI_GENERATION_FAILED",
       message:
-        "We couldn't generate an action plan just now. Please try again in a moment.",
+        "We couldn't generate an action plan just now. Please try again later.",
     });
   }
 };
 
-// Save the AI plan only after the student accepts the preview
 const acceptAiPlan = async (req, res) => {
   try {
     const user = await getCurrentUser(req);
@@ -112,7 +129,10 @@ const acceptAiPlan = async (req, res) => {
       });
     }
 
-    const experience = await getOwnedExperience(user, req.params.experienceId);
+    const experience = await getOwnedExperience(
+      user,
+      req.params.experienceId
+    );
 
     if (!experience) {
       return res.status(404).json({
@@ -129,7 +149,11 @@ const acceptAiPlan = async (req, res) => {
       !Array.isArray(tasks) ||
       tasks.length < 3 ||
       tasks.length > 5 ||
-      tasks.some((task) => typeof task?.title !== "string" || !task.title.trim())
+      tasks.some(
+        (task) =>
+          typeof task?.title !== "string" ||
+          !task.title.trim()
+      )
     ) {
       return res.status(400).json({
         success: false,
@@ -142,7 +166,9 @@ const acceptAiPlan = async (req, res) => {
       experienceId: experience._id,
       title: title.trim(),
       source: "ai",
-      tasks: tasks.map((task) => ({ title: task.title.trim() })),
+      tasks: tasks.map((task) => ({
+        title: task.title.trim(),
+      })),
     });
 
     return res.status(201).json({
@@ -158,11 +184,10 @@ const acceptAiPlan = async (req, res) => {
       });
     }
 
-    console.error(
-      "Accept AI action plan error:",
-      req.params.experienceId,
-      error.message
-    );
+    console.error("Accept AI action plan error:", {
+      experienceId: req.params.experienceId,
+      message: error.message,
+    });
 
     return res.status(500).json({
       success: false,

@@ -1,3 +1,4 @@
+
 const ActionPlan = require("../models/ActionPlan");
 const {
   ActionPlanQuota,
@@ -6,7 +7,6 @@ const {
   quotaId,
 } = require("../models/ActionPlanQuota");
 
-/** Raised when a student cannot save another plan for an experience. */
 class PlanLimitError extends Error {
   constructor(message) {
     super(message);
@@ -19,51 +19,69 @@ const limitMessage = (total) =>
     ? `This experience already has ${MAX_PLANS_PER_EXPERIENCE} action plans, which is the maximum. Open one of your existing plans to keep tracking progress.`
     : "You already have an AI-powered action plan for this experience.";
 
-/**
- * Atomically reserve one of the two plan slots for a user + experience pair.
- * The guarded `$inc` is a single-document update, so concurrent requests are
- * serialised by MongoDB and cannot both take the last slot. A duplicate-key
- * error means the document exists but is already at the limit.
- */
 async function reserveSlot(userId, experienceId) {
   const id = quotaId(userId, experienceId);
 
+  // Ensure the quota document exists before attempting to reserve a slot.
   try {
-    const quota = await ActionPlanQuota.findOneAndUpdate(
-      { _id: id, total: { $lt: MAX_PLANS_PER_EXPERIENCE } },
-      { $inc: { total: 1 }, $setOnInsert: { userId, experienceId } },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+    await ActionPlanQuota.updateOne(
+      { _id: id },
+      {
+        $setOnInsert: {
+          userId,
+          experienceId,
+          total: 0,
+        },
+      },
+      {
+        upsert: true,
+        setDefaultsOnInsert: true,
+      }
     );
-
-    if (!quota) {
-      throw new PlanLimitError(limitMessage(MAX_PLANS_PER_EXPERIENCE));
-    }
-
-    return quota;
   } catch (error) {
-    if (error instanceof PlanLimitError) throw error;
-    // Upserting against an existing quota document at the limit collides on _id.
-    if (error?.code === 11000) {
-      throw new PlanLimitError(limitMessage(MAX_PLANS_PER_EXPERIENCE));
+    // Another concurrent request may have created the same quota document.
+    if (error?.code !== 11000) {
+      throw error;
     }
-    throw error;
   }
+
+  // Atomically reserve a slot without upserting.
+  const quota = await ActionPlanQuota.findOneAndUpdate(
+    {
+      _id: id,
+      total: { $lt: MAX_PLANS_PER_EXPERIENCE },
+    },
+    {
+      $inc: { total: 1 },
+    },
+    {
+      returnDocument: "after",
+    }
+  );
+
+  if (!quota) {
+    throw new PlanLimitError(
+      limitMessage(MAX_PLANS_PER_EXPERIENCE)
+    );
+  }
+
+  return quota;
 }
 
-/** Give a reserved slot back when the plan was never saved. */
 async function releaseSlot(userId, experienceId) {
   await ActionPlanQuota.updateOne(
-    { _id: quotaId(userId, experienceId), total: { $gt: 0 } },
-    { $inc: { total: -1 } }
+    {
+      _id: quotaId(userId, experienceId),
+      total: { $gt: 0 },
+    },
+    {
+      $inc: { total: -1 },
+    }
   ).catch((error) => {
     console.error("Release action plan slot error:", error.message);
   });
 }
 
-/**
- * Create a plan while enforcing both business rules.
- * Nothing is ever overwritten: every call inserts a brand new document.
- */
 async function createActionPlanWithLimits({
   userId,
   experienceId,
@@ -72,7 +90,10 @@ async function createActionPlanWithLimits({
   source,
   planningSessionId = null,
 }) {
-  const existing = await ActionPlan.countDocuments({ userId, experienceId });
+  const existing = await ActionPlan.countDocuments({
+    userId,
+    experienceId,
+  });
 
   if (existing >= MAX_PLANS_PER_EXPERIENCE) {
     throw new PlanLimitError(limitMessage(existing));
@@ -105,7 +126,7 @@ async function createActionPlanWithLimits({
   } catch (error) {
     await releaseSlot(userId, experienceId);
 
-    // The unique partial index is the last line of defence for the one-AI rule.
+    // The unique partial index protects the one-AI-plan rule.
     if (error?.code === 11000) {
       throw new PlanLimitError(limitMessage(existing));
     }
@@ -114,9 +135,12 @@ async function createActionPlanWithLimits({
   }
 }
 
-/** Number of plan slots still available for this user + experience. */
 async function remainingSlots(userId, experienceId) {
-  const used = await ActionPlan.countDocuments({ userId, experienceId });
+  const used = await ActionPlan.countDocuments({
+    userId,
+    experienceId,
+  });
+
   return Math.max(MAX_PLANS_PER_EXPERIENCE - used, 0);
 }
 

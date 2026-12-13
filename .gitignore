@@ -8,3 +8,4 @@ build/
 coverage/
 .DS_Store
 '@ | Set-Content .gitignore
+*serviceAccount*.json
