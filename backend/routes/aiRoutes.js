@@ -6,11 +6,13 @@ const {
   requireCompletedProfile,
 } = require("../middleware/authMiddleware");
 
-const { generatePlan, acceptAiPlan } = require("../controllers/aiController");
+const { planConversation, acceptAiPlan } = require("../controllers/aiController");
 
 router.use(verifyFirebaseToken, requireCompletedProfile);
 
-router.post("/experiences/:experienceId/plan", generatePlan);
+// One adaptive step of the AI planning interview: the next question, or the
+// plan preview. Nothing is saved here.
+router.post("/experiences/:experienceId/plan/conversation", planConversation);
 router.post("/experiences/:experienceId/accept", acceptAiPlan);
 
 module.exports = router;

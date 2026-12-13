@@ -5,6 +5,9 @@ const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
+const MAX_PLAN_QUESTIONS = 4;
+const PLAN_QUESTION_OPTIONS = 4;
+
 function createServiceError(code, message, status) {
   const error = new Error(message);
   error.code = code;
@@ -27,7 +30,95 @@ function isQuotaError(error) {
   );
 }
 
-async function requestPlan(experience) {
+function describeExperience(experience) {
+  return [
+    `- Experience: ${experience.eventName}`,
+    `- Type: ${experience.customExperienceType || experience.experienceType}`,
+    `- What they experienced: ${experience.whatExperienced}`,
+    `- What they learned: ${experience.whatLearned || "Not provided"}`,
+    `- Memorable moments: ${experience.memorableMoments || "Not provided"}`,
+    `- What they want to implement or explore: ${experience.implementOrExplore || "Not provided"}`,
+  ].join("\n");
+}
+
+function describeConversation(answers) {
+  if (!answers.length) {
+    return "No questions have been asked yet.";
+  }
+
+  return answers
+    .map(
+      (item, index) =>
+        `${index + 1}. Q: ${item.question}\n   A: ${item.answer}`
+    )
+    .join("\n");
+}
+
+function buildConversationPrompt(experience, answers) {
+  const remaining = MAX_PLAN_QUESTIONS - answers.length;
+
+  const nextStep =
+    remaining <= 0
+      ? `You have already asked the maximum of ${MAX_PLAN_QUESTIONS} questions. Write the plan now and do not ask another question.`
+      : `Decide the single next step:
+- If you still need information to write a good plan, ask ONE short question. It must follow from the experience details and the answers above, must ask about one thing only, and must never repeat a question that was already answered. You may ask at most ${remaining} more question${remaining === 1 ? "" : "s"}.
+- If you already have enough information, write the plan now instead of asking again.`;
+
+  return `
+You are NextFrame's action planning assistant. You help one student turn one experience into a short, practical action plan, working one question at a time.
+
+The student saved this experience:
+
+${describeExperience(experience)}
+
+Conversation so far:
+${describeConversation(answers)}
+
+${nextStep}
+
+Return ONLY valid JSON in one of these two shapes:
+
+{
+  "action": "ask",
+  "question": "One short question",
+  "options": [
+    "Suggested answer 1",
+    "Suggested answer 2",
+    "Suggested answer 3",
+    "Suggested answer 4"
+  ]
+}
+
+OR
+
+{
+  "action": "plan",
+  "question": null,
+  "options": [],
+  "plan": {
+    "title": "Short action plan title",
+    "tasks": [
+      { "title": "Specific actionable task" },
+      { "title": "Specific actionable task" },
+      { "title": "Specific actionable task" }
+    ]
+  }
+}
+
+Rules:
+- Never ask about the people they met or went with.
+- Questions and tasks must be based on the experience details above and the answers already given.
+- Every "ask" step needs exactly ${PLAN_QUESTION_OPTIONS} suggested answers.
+- Suggested answers must be short, realistic replies the student could plausibly give to that exact question, written in their own voice.
+- All four options must be different from each other.
+- Generate new options relevant to each new question. Never reuse generic or previously used options.
+- When the action is "plan", "question" must be null and "options" must be an empty array.
+- The plan needs 3 to 5 tasks, each one concise sentence, specific, realistic and doable for a student.
+- Do not include explanations outside the JSON.
+`;
+}
+
+async function requestConversationStep(prompt) {
   if (!ai) {
     throw createServiceError(
       "GEMINI_CONFIG_ERROR",
@@ -35,39 +126,6 @@ async function requestPlan(experience) {
       503
     );
   }
-
-  const prompt = `
-You are NextFrame's action planning assistant.
-
-A student saved this experience:
-
-- Experience: ${experience.eventName}
-- Type: ${experience.customExperienceType || experience.experienceType}
-- What they experienced: ${experience.whatExperienced}
-- What they learned: ${experience.whatLearned || "Not provided"}
-- Memorable moments: ${experience.memorableMoments || "Not provided"}
-- What they want to implement or explore: ${experience.implementOrExplore || "Not provided"}
-
-Create one practical, realistic action plan that helps them act on this experience.
-
-Return ONLY valid JSON in this structure:
-{
-  "title": "Short action plan title",
-  "tasks": [
-    { "title": "Specific actionable task" },
-    { "title": "Specific actionable task" },
-    { "title": "Specific actionable task" }
-  ]
-}
-
-Rules:
-- Generate 3 to 5 tasks.
-- Base every task on the details above.
-- Tasks must be specific, realistic and doable for a student.
-- Keep each task to one concise sentence.
-- Do not ask the student any questions.
-- Do not include explanations outside the JSON.
-`;
 
   let response;
 
@@ -97,10 +155,8 @@ Rules:
     );
   }
 
-  let plan;
-
   try {
-    plan = JSON.parse(response.text);
+    return JSON.parse(response.text);
   } catch {
     throw createServiceError(
       "GEMINI_INVALID_RESPONSE",
@@ -108,15 +164,17 @@ Rules:
       502
     );
   }
+}
 
+function normalizePlan(rawPlan) {
   if (
-    !plan ||
-    typeof plan.title !== "string" ||
-    !plan.title.trim() ||
-    !Array.isArray(plan.tasks) ||
-    plan.tasks.length < 3 ||
-    plan.tasks.length > 5 ||
-    plan.tasks.some(
+    !rawPlan ||
+    typeof rawPlan.title !== "string" ||
+    !rawPlan.title.trim() ||
+    !Array.isArray(rawPlan.tasks) ||
+    rawPlan.tasks.length < 3 ||
+    rawPlan.tasks.length > 5 ||
+    rawPlan.tasks.some(
       (task) =>
         !task ||
         typeof task.title !== "string" ||
@@ -131,19 +189,70 @@ Rules:
   }
 
   return {
-    title: plan.title.trim(),
-    tasks: plan.tasks.map((task) => ({
+    title: rawPlan.title.trim(),
+    tasks: rawPlan.tasks.map((task) => ({
       title: task.title.trim(),
     })),
   };
 }
 
-async function generateActionPlan({ experience }) {
-  // Intentionally make only ONE request.
-  // Quota errors and other failures are not automatically retried.
-  return requestPlan(experience);
+function readOptions(value) {
+  if (
+    !Array.isArray(value) ||
+    value.length !== PLAN_QUESTION_OPTIONS
+  ) {
+    return null;
+  }
+
+  const options = value.map((option) =>
+    typeof option === "string" ? option.trim() : ""
+  );
+
+  return options.every(Boolean) ? options : null;
+}
+
+async function advancePlanConversation({ experience, answers = [] }) {
+  const mustWritePlan = answers.length >= MAX_PLAN_QUESTIONS;
+
+  const payload = await requestConversationStep(
+    buildConversationPrompt(experience, answers)
+  );
+
+  if (payload?.action === "plan") {
+    return {
+      step: "plan",
+      question: null,
+      options: [],
+      plan: normalizePlan(payload.plan),
+    };
+  }
+
+  if (payload?.action === "ask") {
+    const question =
+      typeof payload.question === "string"
+        ? payload.question.trim()
+        : "";
+
+    const options = readOptions(payload.options);
+
+    if (question && options && !mustWritePlan) {
+      return {
+        step: "question",
+        question,
+        options,
+      };
+    }
+  }
+
+  throw createServiceError(
+    "GEMINI_INVALID_RESPONSE",
+    "Gemini returned an invalid planning response.",
+    502
+  );
 }
 
 module.exports = {
-  generateActionPlan,
+  MAX_PLAN_QUESTIONS,
+  PLAN_QUESTION_OPTIONS,
+  advancePlanConversation,
 };

@@ -2,7 +2,10 @@ const User = require("../models/User");
 const Experience = require("../models/Experience");
 const ActionPlan = require("../models/ActionPlan");
 
-const { generateActionPlan } = require("../services/geminiService");
+const {
+  advancePlanConversation,
+  MAX_PLAN_QUESTIONS,
+} = require("../services/geminiService");
 const {
   createActionPlanWithLimits,
   PlanLimitError,
@@ -23,7 +26,32 @@ async function getOwnedExperience(user, experienceId) {
 const planLimitMessage = (count) =>
   `This experience already has ${count} action plans, which is the maximum of ${MAX_PLANS_PER_EXPERIENCE}. Open one of your existing plans to keep tracking progress.`;
 
-const generatePlan = async (req, res) => {
+const MAX_ANSWER_LENGTH = 1000;
+
+/** Validate the answered questions the client sends back. Returns null when invalid. */
+function readAnswers(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_PLAN_QUESTIONS) return null;
+
+  const answers = [];
+
+  for (const item of value) {
+    const question =
+      typeof item?.question === "string" ? item.question.trim() : "";
+    const answer =
+      typeof item?.answer === "string" ? item.answer.trim() : "";
+
+    if (!question || !answer || answer.length > MAX_ANSWER_LENGTH) {
+      return null;
+    }
+
+    answers.push({ question, answer });
+  }
+
+  return answers;
+}
+
+const planConversation = async (req, res) => {
   try {
     const user = await getCurrentUser(req);
 
@@ -43,6 +71,15 @@ const generatePlan = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Experience not found.",
+      });
+    }
+
+    const answers = readAnswers(req.body?.answers);
+
+    if (!answers) {
+      return res.status(400).json({
+        success: false,
+        message: `Send up to ${MAX_PLAN_QUESTIONS} answered questions, each with a question and an answer.`,
       });
     }
 
@@ -74,18 +111,35 @@ const generatePlan = async (req, res) => {
       });
     }
 
-    const preview = await generateActionPlan({ experience });
+    const result = await advancePlanConversation({ experience, answers });
 
+    // One step of the interview: either the next question (with its four
+    // suggested answers) or the plan itself.
+    if (result.step === "question") {
+      return res.status(200).json({
+        success: true,
+        step: "question",
+        question: result.question,
+        options: result.options,
+        questionNumber: answers.length + 1,
+        maxQuestions: MAX_PLAN_QUESTIONS,
+      });
+    }
+
+    // A preview only. Nothing is saved until the student accepts it.
     return res.status(200).json({
       success: true,
+      step: "plan",
+      question: null,
+      options: [],
       preview: {
-        ...preview,
+        ...result.plan,
         experienceId: experience._id.toString(),
         experienceTitle: experience.eventName,
       },
     });
   } catch (error) {
-    console.error("Generate AI action plan error:", {
+    console.error("AI action plan conversation error:", {
       experienceId: req.params.experienceId,
       code: error.code,
       status: error.status,
@@ -97,7 +151,7 @@ const generatePlan = async (req, res) => {
         success: false,
         code: "GEMINI_QUOTA_EXCEEDED",
         message:
-          "The AI usage limit has been reached. Please try generating your plan again after the quota resets.",
+          "The AI usage limit has been reached. Please try again after the quota resets.",
       });
     }
 
@@ -113,7 +167,7 @@ const generatePlan = async (req, res) => {
       success: false,
       code: error.code || "AI_GENERATION_FAILED",
       message:
-        "We couldn't generate an action plan just now. Please try again later.",
+        "We couldn't continue the AI plan just now. Please try again later.",
     });
   }
 };
@@ -197,6 +251,6 @@ const acceptAiPlan = async (req, res) => {
 };
 
 module.exports = {
-  generatePlan,
+  planConversation,
   acceptAiPlan,
 };

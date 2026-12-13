@@ -187,11 +187,23 @@ export async function getPlan(id) {
 export async function createPlan({ experienceId, title, tasks }) {
   return mapPlan(await request("/api/action-plans", { method: "POST", body: { experienceId, title: title.trim(), tasks: tasks.map((t) => ({ title: t.title.trim() })) } }));
 }
-/** Ask Gemini for an action plan. Returns a preview only: nothing is saved yet. */
-export async function generateAiPlan(experienceId) {
-  const data = await request(`/api/ai/experiences/${encodeURIComponent(experienceId)}/plan`, { method: "POST" });
-  return data.preview;
+/** One adaptive step of the AI planning interview: sends the answers so far and
+ *  returns either the next question or the finished plan. Nothing is saved here. */
+export async function sendAiPlanStep(experienceId, answers = []) {
+  return request(`/api/ai/experiences/${encodeURIComponent(experienceId)}/plan/conversation`, {
+    method: "POST",
+    body: { answers },
+  });
 }
+/** Start the conversation: Gemini asks the first question about the experience. */
+export async function startAiPlanConversation(experienceId) {
+  return sendAiPlanStep(experienceId, []);
+}
+/** Send the student's answer to the current question; returns the next question or the plan. */
+export async function answerAiPlanQuestion(experienceId, answers) {
+  return sendAiPlanStep(experienceId, answers);
+}
+
 /** Save the AI plan the student accepted. Rejecting never reaches the backend. */
 export async function acceptAiPlan({ experienceId, title, tasks }) {
   const data = await request(`/api/ai/experiences/${encodeURIComponent(experienceId)}/accept`, {

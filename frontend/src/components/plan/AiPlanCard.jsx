@@ -1,10 +1,6 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Bot, Sparkles, ArrowRight } from "lucide-react";
 import Button from "../ui/Button";
-import { ErrorNote } from "../ui/Feedback";
 import { MAX_PLANS_PER_EXPERIENCE } from "../../lib/constants";
-import * as api from "../../services/api";
 
 const getValidPlans = (plans) =>
   Array.isArray(plans)
@@ -21,10 +17,6 @@ const getPlanLabel = (plan) =>
   plan.source === "ai" ? "View AI plan" : "View your plan";
 
 export default function AiPlanCard({ experience, className = "" }) {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
   const experienceId =
     typeof experience?.id === "string" && experience.id.trim()
       ? experience.id
@@ -37,27 +29,6 @@ export default function AiPlanCard({ experience, className = "" }) {
     MAX_PLANS_PER_EXPERIENCE - plans.length,
     0
   );
-
-  const generate = async () => {
-    if (busy || !experienceId) return;
-
-    setBusy(true);
-    setError("");
-
-    try {
-      const preview = await api.generateAiPlan(experienceId);
-
-      navigate(`/experiences/${experienceId}/plan/review`, {
-        state: { preview },
-      });
-    } catch (err) {
-      setError(
-        err?.message ||
-          "We couldn't generate a plan just now. Please try again."
-      );
-      setBusy(false);
-    }
-  };
 
   const cardClass = `nf-card p-4 ${className}`;
 
@@ -146,36 +117,27 @@ export default function AiPlanCard({ experience, className = "" }) {
       <h2 className="mt-3 text-xl">Plan next steps with AI</h2>
 
       <p className="mt-1.5 text-sm text-muted">
-        Turn what you wrote into a few concrete next steps. You'll see
-        the suggestion first, and nothing is saved unless you accept it.
+        Answer a few short questions about what you wrote, then accept the plan
+        Gemini suggests. Nothing is saved unless you accept it.
       </p>
-
-      {error && (
-        <div className="mt-3" role="alert">
-          <ErrorNote message={error} />
-        </div>
-      )}
 
       <div className="mt-4">
         <Button
-          onClick={generate}
-          loading={busy}
-          disabled={busy}
-          icon={busy ? undefined : Sparkles}
+          to={`/experiences/${experienceId}/plan/review`}
+          icon={Sparkles}
           className="w-full"
         >
-          {busy
-            ? "Generating your plan…"
-            : error
-              ? "Try again"
-              : "Plan Next Steps with AI"}
+          Plan Next Steps with AI
         </Button>
       </div>
 
-      <p className="mt-3 text-xs text-faint" aria-live="polite">
-        {busy
-          ? "Asking Gemini for a few next steps. Nothing is saved until you accept."
-          : `${slotsLeft} of ${MAX_PLANS_PER_EXPERIENCE} plan slots available for this experience.`}
+      <p className="mt-3 text-xs text-faint">
+        Gemini asks a few short questions first, then suggests a plan. Nothing
+        is saved until you accept it.
+      </p>
+      <p className="mt-1 text-xs text-faint">
+        {slotsLeft} of {MAX_PLANS_PER_EXPERIENCE} plan slots available for this
+        experience.
       </p>
     </div>
   );

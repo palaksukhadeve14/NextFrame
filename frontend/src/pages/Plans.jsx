@@ -10,6 +10,7 @@ import StatCard from "../components/ui/StatCard";
 import { TextInput } from "../components/ui/Field";
 import PlanCard from "../components/plan/PlanCard";
 import TaskList from "../components/plan/TaskList";
+import AiPlanConversation from "../components/plan/AiPlanConversation";
 import { BackLink, EmptyState, ErrorNote, PageHeader, Spinner, SuccessNote } from "../components/ui/Feedback";
 import useAsync from "../hooks/useAsync";
 import { PLAN_STATUS } from "../lib/constants";
@@ -86,28 +87,17 @@ export function MyPlans() {
 }
 
 
-/* ───── AI Plan Preview: accept or reject. The plan is NOT saved until the student accepts. ───── */
+/* ───── AI Plan: adaptive questions, then a preview to accept or reject. Nothing is saved until accepted. ───── */
 export function AIPlanReview() {
   const { experienceId } = useParams();
   const navigate = useNavigate();
-  const preview = useLocation().state?.preview;
+  const { data: exp } = useAsync(() => api.getExperience(experienceId), [experienceId]);
+  const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  // The preview lives only in memory. After a refresh it's gone, and nothing was saved.
-  if (!preview || preview.experienceId !== experienceId) {
-    return (
-      <EmptyState
-        icon={Bot}
-        title="This suggestion isn't available any more"
-        body="The preview is gone and nothing was saved. Open the experience to generate a fresh suggestion."
-        action={<Button to={`/experiences/${experienceId}`}>Back to the experience</Button>}
-      />
-    );
-  }
-
   const accept = async () => {
-    if (busy) return; // no duplicate submissions
+    if (busy || !preview) return; // no duplicate submissions
     setBusy(true); setErr("");
     try {
       const saved = await api.acceptAiPlan({ experienceId, title: preview.title, tasks: preview.tasks });
@@ -119,16 +109,29 @@ export function AIPlanReview() {
   };
 
   // Rejecting makes no API call: no ActionPlan was ever created, so there is nothing to delete.
-  // It returns to the experience, where AI generation can be retried or a plan written by hand.
-  const reject = () => navigate(`/experiences/${experienceId}`, {
-    replace: true,
-    state: { notice: "The AI suggestion was discarded and nothing was saved. You can try again, or write your own plan." },
-  });
+  // It returns to the editable manual plan, where the student can write their own version.
+  const reject = () => navigate(`/experiences/${experienceId}/plan/new`, { replace: true });
+
+  // No preview yet: Gemini asks its questions, one at a time.
+  if (!preview) {
+    return (
+      <>
+        <BackLink to={`/experiences/${experienceId}`}>{exp?.title ?? "Experience"}</BackLink>
+        <PageHeader
+          eyebrow="AI planning" title="A few questions, then your plan"
+          subtitle="Gemini asks what it still needs to know about your entry, and writes the plan as soon as it has enough. At most four questions."
+        />
+        <div className="max-w-2xl">
+          <AiPlanConversation experienceId={experienceId} onPlanReady={setPreview} />
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
-      <BackLink to={`/experiences/${experienceId}`}>{preview.experienceTitle}</BackLink>
-      <PageHeader eyebrow="AI suggestion" title="Preview this plan" subtitle="It's a suggestion built from your entry, and it isn't saved yet. Accept it to keep it, or reject it and write your own." />
+      <BackLink to={`/experiences/${experienceId}`}>{preview.experienceTitle ?? exp?.title ?? "Experience"}</BackLink>
+      <PageHeader eyebrow="AI suggestion" title="Preview this plan" subtitle="It's a suggestion built from your entry and your answers, and it isn't saved yet. Accept it to keep it, or reject it and write your own." />
       <div className="max-w-2xl space-y-4">
         <ErrorNote message={err} />
         <div className="nf-card p-4 sm:p-5">
