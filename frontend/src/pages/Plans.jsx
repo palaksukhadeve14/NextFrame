@@ -12,6 +12,7 @@ import PlanCard from "../components/plan/PlanCard";
 import TaskList from "../components/plan/TaskList";
 import AiPlanConversation from "../components/plan/AiPlanConversation";
 import { BackLink, EmptyState, ErrorNote, PageHeader, Spinner, SuccessNote } from "../components/ui/Feedback";
+import { friendlyErrorMessage } from "../lib/errors";
 import useAsync from "../hooks/useAsync";
 import { PLAN_STATUS } from "../lib/constants";
 import { planSchema } from "../lib/schemas";
@@ -104,7 +105,7 @@ export function AIPlanReview() {
       // Shown as saved only after the backend confirms.
       navigate(`/plans/${saved.id}`, { state: { notice: "Plan accepted and saved to your action plans." } });
     } catch (e) {
-      setErr(e.message); setBusy(false); // the preview stays so the student can try again
+      setErr(friendlyErrorMessage(e)); setBusy(false); // the preview stays so the student can try again
     }
   };
 
@@ -168,7 +169,7 @@ export function PlanEditor() {
       const saved = await api.createPlan({ experienceId, ...values });
       navigate(`/plans/${saved.id}`, { state: { notice: "Plan saved to your action plans." } });
     } catch (e) {
-      setServerError(e.message);
+      setServerError(friendlyErrorMessage(e));
     }
   };
 

@@ -8,6 +8,7 @@ import { TextInput } from "../components/ui/Field";
 import { ErrorNote } from "../components/ui/Feedback";
 import { useAuth } from "../context/AuthContext";
 import { loginSchema, registerSchema } from "../lib/schemas";
+import { friendlyErrorMessage } from "../lib/errors";
 
 function AuthShell({ title, subtitle, children, footer }) {
   return (
@@ -38,7 +39,7 @@ export function Login() {
       await login(values);
       navigate(location.state?.from ?? "/dashboard", { replace: true });
     } catch (e) {
-      setError(e.message);
+      setError(friendlyErrorMessage(e));
     }
   };
 
@@ -69,7 +70,7 @@ export function Register() {
       await signUp(values);
       navigate("/profile-setup", { replace: true });
     } catch (e) {
-      setError(e.message);
+      setError(friendlyErrorMessage(e));
     }
   };
 

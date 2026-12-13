@@ -1,5 +1,6 @@
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile as updateFirebaseProfile } from "firebase/auth";
 import { auth, firebaseConfigured, firebaseConfigError } from "../lib/firebase";
+import { CONNECTION_ERROR_MESSAGE } from "../lib/errors";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 const getToken = async () => {
@@ -16,8 +17,12 @@ async function request(path, { method = "GET", body, authenticated = true } = {}
     response = await fetch(`${API_BASE_URL}${path}`, {
       method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  } catch {
-    throw new Error(`Cannot reach the NextFrame backend at ${API_BASE_URL}. Make sure the backend server is running.`);
+  } catch (cause) {
+    // The URL and the raw fetch failure are for the console only.
+    console.error(`[NextFrame] cannot reach the API at ${API_BASE_URL}:`, cause);
+    const unreachable = new Error(CONNECTION_ERROR_MESSAGE);
+    unreachable.code = "NETWORK";
+    throw unreachable;
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -60,7 +65,7 @@ function authError(error) {
     "auth/wrong-password": "Email or password is incorrect.",
     "auth/weak-password": "Choose a stronger password (at least 6 characters).",
     "auth/too-many-requests": "Too many attempts. Please wait and try again.",
-    "auth/network-request-failed": "Unable to reach Firebase. Check your internet connection.",
+    "auth/network-request-failed": CONNECTION_ERROR_MESSAGE,
   };
   return new Error(messages[error.code] || error.message || "Authentication failed.");
 }

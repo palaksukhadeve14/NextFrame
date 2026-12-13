@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { friendlyErrorMessage } from "../lib/errors";
 
-/** Tiny data-loading hook: const { data, loading, error, reload, setData } = useAsync(() => api.x(), [deps]) */
+
 export default function useAsync(fn, deps = []) {
   const [state, setState] = useState({ data: null, loading: true, error: "" });
   const fnRef = useRef(fn);
@@ -12,7 +13,7 @@ export default function useAsync(fn, deps = []) {
       const data = await fnRef.current();
       setState({ data, loading: false, error: "" });
     } catch (e) {
-      setState({ data: null, loading: false, error: e.message });
+      setState({ data: null, loading: false, error: friendlyErrorMessage(e) });
     }
   }, []);
 

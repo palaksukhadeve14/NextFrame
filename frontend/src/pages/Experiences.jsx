@@ -34,6 +34,7 @@ import {
 } from "../components/ui/Feedback";
 
 import useAsync from "../hooks/useAsync";
+import { friendlyErrorMessage } from "../lib/errors";
 import {
   EXPERIENCE_GROUPS,
   FIELD_LABELS as L,
@@ -254,7 +255,7 @@ function JournalFormBody({ templateId, experience }) {
         navigate(`/experiences/${saved.id}/next`);
       }
     } catch (e) {
-      setError(e.message || "Unable to save your experience.");
+      setError(friendlyErrorMessage(e));
     }
   };
 
@@ -437,7 +438,7 @@ export function ExperienceDetails() {
       navigate("/experiences");
     } catch (e) {
       setDeleteError(
-        e.message || "Unable to delete this experience."
+        friendlyErrorMessage(e)
       );
       setDeleting(false);
     }

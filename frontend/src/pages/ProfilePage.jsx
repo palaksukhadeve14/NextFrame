@@ -10,6 +10,7 @@ import Logo from "../components/layout/Logo";
 import { ErrorNote, PageHeader } from "../components/ui/Feedback";
 import { useAuth } from "../context/AuthContext";
 import { profileSchema } from "../lib/schemas";
+import { friendlyErrorMessage } from "../lib/errors";
 
 function ProfileForm({ onDone, submitLabel }) {
   const { user, saveProfile } = useAuth();
@@ -46,7 +47,7 @@ function ProfileForm({ onDone, submitLabel }) {
       setSaved(true);
       onDone?.();
     } catch (e) {
-      setError(e.message);
+      setError(friendlyErrorMessage(e));
     }
   };
 

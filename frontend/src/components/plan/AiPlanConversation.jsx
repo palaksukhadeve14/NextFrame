@@ -5,6 +5,7 @@ import Button from "../ui/Button";
 import { ErrorNote, Spinner } from "../ui/Feedback";
 import { TextArea } from "../ui/Field";
 import { cx } from "../../lib/utils";
+import { friendlyErrorMessage } from "../../lib/errors";
 import * as api from "../../services/api";
 
 const DEFAULT_MAX_QUESTIONS = 4;
@@ -19,14 +20,6 @@ export function composeAnswer(selected, draft) {
   return selected ?? draft.trim();
 }
 
-/**
- * The adaptive AI planning conversation.
- *
- * Gemini asks one question at a time, using the experience details and the
- * answers so far, and may write the plan as soon as it has enough to go on
- * (four questions at most). Nothing is saved here: the finished preview is
- * handed to the page, which asks the student to accept or reject it.
- */
 export default function AiPlanConversation({ experienceId, onPlanReady }) {
   const [answers, setAnswers] = useState([]);
   const [question, setQuestion] = useState("");
@@ -68,7 +61,7 @@ export default function AiPlanConversation({ experienceId, onPlanReady }) {
         );
       } catch (e) {
         setError(
-          e?.message || "We couldn't continue the AI plan just now. Please try again."
+          friendlyErrorMessage(e)
         );
       } finally {
         setBusy(false);
